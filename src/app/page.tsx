@@ -16,22 +16,6 @@ const STARTER_PROMPTS = [
   "Scriviamo un messaggio veloce",
 ];
 
-function BrandLogo() {
-  return (
-    <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-[#2f5d56] text-[#f7f5ef] shadow-sm">
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
-        <path
-          d="M5 13.5c2.2-4.2 5.4-6.5 7-6.5s4.8 2.3 7 6.5c-2.2 2.4-4.6 3.5-7 3.5s-4.8-1.1-7-3.5Z"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-        />
-        <circle cx="12" cy="12" r="1.8" fill="currentColor" />
-      </svg>
-    </span>
-  );
-}
-
 export default function HomePage() {
   const [sessionChecked, setSessionChecked] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -119,8 +103,17 @@ export default function HomePage() {
 
   if (!sessionChecked) {
     return (
-      <div className="min-h-dvh bg-[#f3efe6] text-[#1f2a27] flex items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#2f5d56]" />
+      <div
+        style={{
+          minHeight: "100dvh",
+          backgroundColor: "#f3efe6",
+          color: "#1f2a27",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Loader2 style={{ width: 24, height: 24 }} />
       </div>
     );
   }
@@ -130,60 +123,132 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-[#f6f3ec] to-[#e9eee9] text-[#1f2a27] flex flex-col">
-      <header className="sticky top-0 z-20 border-b border-[#d8dfd8] bg-[#f6f3ec]/90 backdrop-blur px-4 py-3">
-        <div className="max-w-2xl w-full mx-auto flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <BrandLogo />
-            <span className="text-base font-semibold tracking-tight text-[#1f2a27]">
-              Spazio
-            </span>
-          </div>
+    <div
+      style={{
+        minHeight: "100dvh",
+        background: "linear-gradient(180deg, #f6f3ec 0%, #e9eee9 100%)",
+        color: "#1f2a27",
+        display: "flex",
+        flexDirection: "column",
+        fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif',
+      }}
+    >
+      <header
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 20,
+          borderBottom: "1px solid #d8dfd8",
+          backgroundColor: "rgba(246, 243, 236, 0.92)",
+          backdropFilter: "blur(8px)",
+          padding: "12px 16px",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 672,
+            width: "100%",
+            margin: "0 auto",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <span style={{ fontSize: 16, fontWeight: 600, color: "#1f2a27" }}>Spazio</span>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             <button
               type="button"
               onClick={handleNewChat}
               disabled={sending || messages.length === 0}
-              className="flex items-center gap-1.5 text-xs font-medium text-[#1f2a27] bg-[#fcfbf7] hover:bg-[#eef2ee] disabled:opacity-40 border border-[#cfd8d0] px-3 py-2 rounded-full transition"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                fontSize: 12,
+                fontWeight: 500,
+                color: "#1f2a27",
+                backgroundColor: "#fcfbf7",
+                border: "1px solid #cfd8d0",
+                padding: "8px 12px",
+                borderRadius: 999,
+                opacity: sending || messages.length === 0 ? 0.45 : 1,
+              }}
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus style={{ width: 14, height: 14 }} />
               Nuova chat
             </button>
             <button
               type="button"
               onClick={() => setAccountOpen((v) => !v)}
               aria-label="Profilo e account"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fcfbf7] hover:bg-[#eef2ee] border border-[#cfd8d0] text-[#3a4a45] transition"
+              style={{
+                display: "inline-flex",
+                width: 36,
+                height: 36,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 999,
+                backgroundColor: "#fcfbf7",
+                border: "1px solid #cfd8d0",
+                color: "#3a4a45",
+              }}
             >
-              <User className="h-4 w-4" />
+              <User style={{ width: 16, height: 16 }} />
             </button>
           </div>
         </div>
 
         {accountOpen && (
-          <div className="max-w-2xl w-full mx-auto mt-2.5 flex justify-end">
-            <div className="w-64 rounded-2xl border border-[#cfd8d0] bg-[#fcfbf7] p-3.5 shadow-md space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[11px] uppercase tracking-wider text-[#64746e]">Account</p>
-                  <p className="text-xs font-medium text-[#1f2a27] truncate">{userEmail}</p>
+          <div style={{ maxWidth: 672, width: "100%", margin: "10px auto 0", display: "flex", justifyContent: "flex-end" }}>
+            <div
+              style={{
+                width: 256,
+                borderRadius: 16,
+                border: "1px solid #cfd8d0",
+                backgroundColor: "#fcfbf7",
+                padding: 14,
+                boxShadow: "0 10px 25px rgba(0,0,0,0.08)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
+                <div style={{ minWidth: 0 }}>
+                  <p style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "#64746e", margin: 0 }}>
+                    Account
+                  </p>
+                  <p style={{ fontSize: 12, fontWeight: 500, color: "#1f2a27", margin: "2px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {userEmail}
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAccountOpen(false)}
                   aria-label="Chiudi menu"
-                  className="text-[#64746e] hover:text-[#1f2a27] p-0.5"
+                  style={{ background: "transparent", border: "none", color: "#64746e", padding: 2 }}
                 >
-                  <X className="h-4 w-4" />
+                  <X style={{ width: 16, height: 16 }} />
                 </button>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full flex items-center justify-center gap-2 text-xs font-medium text-[#7f1d1d] bg-[#fef2f2] hover:bg-[#fee2e2] border border-[#fecaca] py-2 rounded-xl transition"
+                style={{
+                  width: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: "#7f1d1d",
+                  backgroundColor: "#fef2f2",
+                  border: "1px solid #fecaca",
+                  padding: "8px 12px",
+                  borderRadius: 12,
+                }}
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut style={{ width: 14, height: 14 }} />
                 Esci dall&apos;account
               </button>
             </div>
@@ -191,26 +256,52 @@ export default function HomePage() {
         )}
       </header>
 
-      <main className="flex-1 overflow-y-auto px-4 py-6 space-y-3.5 max-w-2xl w-full mx-auto">
+      <main
+        style={{
+          flex: 1,
+          overflowY: "auto",
+          padding: "24px 16px",
+          maxWidth: 672,
+          width: "100%",
+          margin: "0 auto",
+          display: "flex",
+          flexDirection: "column",
+          gap: 14,
+        }}
+      >
         {messages.length === 0 && (
-          <div className="mt-4 rounded-3xl border border-[#d8dfd8] bg-[#fcfbf7]/90 p-6 text-center space-y-4 shadow-sm">
-            <div className="flex justify-center">
-              <BrandLogo />
-            </div>
-            <div className="space-y-1.5">
-              <h1 className="text-xl font-semibold text-[#1f2a27]">Ciao, come stai?</h1>
-              <p className="text-sm text-[#586862] leading-relaxed">
-                Sono qui, senza fretta. Dimmi pure cosa hai in mente o scegli uno spunto.
-              </p>
-            </div>
-            <div className="flex flex-wrap justify-center gap-2 pt-1">
+          <div
+            style={{
+              marginTop: 16,
+              borderRadius: 24,
+              border: "1px solid #d8dfd8",
+              backgroundColor: "rgba(252, 251, 247, 0.92)",
+              padding: 24,
+              textAlign: "center",
+              boxShadow: "0 2px 10px rgba(0,0,0,0.04)",
+            }}
+          >
+            <h1 style={{ fontSize: 20, fontWeight: 600, color: "#1f2a27", margin: "0 0 6px" }}>
+              Ciao, come stai?
+            </h1>
+            <p style={{ fontSize: 14, color: "#586862", lineHeight: 1.5, margin: "0 0 16px" }}>
+              Sono qui, senza fretta. Dimmi pure cosa hai in mente o scegli uno spunto.
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
               {STARTER_PROMPTS.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
                   onClick={() => sendMessage(prompt)}
                   disabled={sending}
-                  className="text-xs text-[#24332e] bg-[#f1f4f0] hover:bg-[#e3eae3] border border-[#cfd8d0] px-3.5 py-2 rounded-full transition"
+                  style={{
+                    fontSize: 12,
+                    color: "#24332e",
+                    backgroundColor: "#f1f4f0",
+                    border: "1px solid #cfd8d0",
+                    padding: "8px 14px",
+                    borderRadius: 999,
+                  }}
                 >
                   {prompt}
                 </button>
@@ -222,25 +313,54 @@ export default function HomePage() {
         {messages.map((m, idx) => (
           <div
             key={idx}
-            className={`rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
-              m.role === "user"
-                ? "bg-[#2f5d56] text-[#f7f5ef] ml-auto max-w-[85%] shadow-sm"
-                : "bg-[#fcfbf7] border border-[#d8dfd8] text-[#1f2a27] mr-auto max-w-[85%]"
-            }`}
+            style={{
+              borderRadius: 16,
+              padding: "12px 16px",
+              fontSize: 14,
+              lineHeight: 1.5,
+              whiteSpace: "pre-wrap",
+              maxWidth: "85%",
+              ...(m.role === "user"
+                ? { backgroundColor: "#2f5d56", color: "#f7f5ef", marginLeft: "auto" }
+                : { backgroundColor: "#fcfbf7", border: "1px solid #d8dfd8", color: "#1f2a27", marginRight: "auto" }),
+            }}
           >
             {m.content}
           </div>
         ))}
 
         {sending && (
-          <div className="rounded-2xl bg-[#fcfbf7] border border-[#d8dfd8] text-[#586862] mr-auto px-4 py-3 text-sm flex items-center gap-2">
-            <Loader2 className="h-4 w-4 animate-spin text-[#2f5d56]" />
+          <div
+            style={{
+              borderRadius: 16,
+              backgroundColor: "#fcfbf7",
+              border: "1px solid #d8dfd8",
+              color: "#586862",
+              marginRight: "auto",
+              padding: "12px 16px",
+              fontSize: 14,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <Loader2 style={{ width: 16, height: 16 }} />
             Sto pensando...
           </div>
         )}
 
         {error && (
-          <p className="text-xs text-[#92400e] bg-[#fffbeb] border border-[#fde68a] rounded-xl px-3.5 py-2.5">
+          <p
+            style={{
+              fontSize: 12,
+              color: "#92400e",
+              backgroundColor: "#fffbeb",
+              border: "1px solid #fde68a",
+              borderRadius: 12,
+              padding: "10px 14px",
+              margin: 0,
+            }}
+          >
             {error}
           </p>
         )}
@@ -250,25 +370,54 @@ export default function HomePage() {
 
       <form
         onSubmit={handleSend}
-        className="sticky bottom-0 border-t border-[#d8dfd8] bg-[#f6f3ec]/95 backdrop-blur px-4 py-3"
+        style={{
+          position: "sticky",
+          bottom: 0,
+          borderTop: "1px solid #d8dfd8",
+          backgroundColor: "rgba(246, 243, 236, 0.96)",
+          backdropFilter: "blur(8px)",
+          padding: "12px 16px",
+        }}
       >
-        <div className="max-w-2xl w-full mx-auto flex items-center gap-2">
+        <div style={{ maxWidth: 672, width: "100%", margin: "0 auto", display: "flex", alignItems: "center", gap: 8 }}>
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Scrivi un messaggio..."
-            className="flex-1 bg-[#fcfbf7] border border-[#cfd8d0] focus:border-[#2f5d56] focus:outline-none rounded-2xl px-4 py-3 text-sm text-[#1f2a27] placeholder:text-[#73827c]"
+            style={{
+              flex: 1,
+              backgroundColor: "#fcfbf7",
+              border: "1px solid #cfd8d0",
+              borderRadius: 16,
+              padding: "12px 16px",
+              fontSize: 14,
+              color: "#1f2a27",
+              outline: "none",
+            }}
           />
           <button
             type="submit"
             disabled={sending || !input.trim()}
             aria-label="Invia messaggio"
-            className="bg-[#2f5d56] hover:bg-[#254b45] disabled:opacity-40 text-[#f7f5ef] h-11 px-4 rounded-2xl flex items-center justify-center shrink-0 transition"
+            style={{
+              backgroundColor: "#2f5d56",
+              color: "#f7f5ef",
+              height: 44,
+              padding: "0 16px",
+              borderRadius: 16,
+              border: "none",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+              opacity: sending || !input.trim() ? 0.45 : 1,
+            }}
           >
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {sending ? <Loader2 style={{ width: 16, height: 16 }} /> : <Send style={{ width: 16, height: 16 }} />}
           </button>
         </div>
       </form>
     </div>
   );
+}
