@@ -6,6 +6,9 @@ html,
 body {
   max-width: 100%;
   overflow-x: hidden;
+  min-height: 100vh;
+  background: linear-gradient(180deg, #f8fafc 0%, #eef2f6 100%);
+  color: #0f172a;
 }
 
 main,
@@ -24,4 +27,10 @@ input {
 
 main {
   padding-inline: 16px;
+}
+
+textarea,
+input {
+  background-color: #ffffff;
+  border-radius: 12px;
 }
