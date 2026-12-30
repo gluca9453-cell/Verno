@@ -10,11 +10,80 @@ interface Message {
   content: string;
 }
 
-const STARTER_PROMPTS = [
-  "Aiutami a mettere in ordine le idee",
-  "Spiegami una cosa in modo semplice",
-  "Scriviamo un messaggio veloce",
+const APP_NAME = "Verno";
+
+const MOOD_PROMPTS = [
+  { label: "Sereno", prompt: "Oggi mi sento abbastanza sereno, mi va solo di chiacchierare un po'." },
+  { label: "Stanco", prompt: "Sono un po' stanco, aiutami a tenere le cose semplici." },
+  { label: "Testa piena", prompt: "Ho la testa piena di pensieri, aiutami a fare ordine uno alla volta." },
+  { label: "Da riordinare", prompt: "Voglio rimettere in ordine una cosa che mi pesa." },
 ];
+
+function getGreeting(): { title: string; subtitle: string } {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) {
+    return {
+      title: "Buongiorno",
+      subtitle: "Com'è il tuo mood oggi? Prendiamola con calma.",
+    };
+  }
+  if (hour >= 12 && hour < 18) {
+    return {
+      title: "Buon pomeriggio",
+      subtitle: "Come sta andando la giornata? Ci sono, senza fretta.",
+    };
+  }
+  if (hour >= 18 && hour < 22) {
+    return {
+      title: "Buonasera",
+      subtitle: "Com'è andata oggi? Se vuoi, lasciamo qui un po' di peso.",
+    };
+  }
+  return {
+    title: "Pensieri serali",
+    subtitle: "È tardi: buttiamo giù quello che hai in testa e chiudiamo il cerchio.",
+  };
+}
+
+function VernoMark({ size = 36 }: { size?: number }) {
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        width: size,
+        height: size,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: 999,
+        backgroundColor: "#f7f5f2",
+        border: "1px solid #e7e3dc",
+        color: "#c26d4a",
+        flexShrink: 0,
+      }}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width={Math.round(size * 0.56)}
+        height={Math.round(size * 0.56)}
+        style={{
+          width: Math.round(size * 0.56),
+          height: Math.round(size * 0.56),
+          display: "block",
+          flexShrink: 0,
+        }}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <line x1="12" y1="3" x2="12" y2="21" />
+        <line x1="4.2" y1="7.5" x2="19.8" y2="16.5" />
+        <line x1="19.8" y1="7.5" x2="4.2" y2="16.5" />
+      </svg>
+    </span>
+  );
+}
 
 export default function HomePage() {
   const [sessionChecked, setSessionChecked] = useState(false);
@@ -28,6 +97,7 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const greeting = getGreeting();
 
   const loadSession = async () => {
     const { data } = await supabase.auth.getSession();
@@ -106,14 +176,14 @@ export default function HomePage() {
       <div
         style={{
           minHeight: "100dvh",
-          backgroundColor: "#f3efe6",
-          color: "#1f2a27",
+          backgroundColor: "#ffffff",
+          color: "#18181b",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        <Loader2 style={{ width: 24, height: 24 }} />
+        <Loader2 style={{ width: 22, height: 22 }} />
       </div>
     );
   }
@@ -126,8 +196,8 @@ export default function HomePage() {
     <div
       style={{
         minHeight: "100dvh",
-        background: "linear-gradient(180deg, #f6f3ec 0%, #e9eee9 100%)",
-        color: "#1f2a27",
+        backgroundColor: "#ffffff",
+        color: "#18181b",
         display: "flex",
         flexDirection: "column",
         fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif',
@@ -138,9 +208,8 @@ export default function HomePage() {
           position: "sticky",
           top: 0,
           zIndex: 20,
-          borderBottom: "1px solid #d8dfd8",
-          backgroundColor: "rgba(246, 243, 236, 0.92)",
-          backdropFilter: "blur(8px)",
+          backgroundColor: "rgba(255, 255, 255, 0.92)",
+          backdropFilter: "blur(10px)",
           padding: "12px 16px",
         }}
       >
@@ -155,7 +224,10 @@ export default function HomePage() {
             gap: 12,
           }}
         >
-          <span style={{ fontSize: 16, fontWeight: 600, color: "#1f2a27" }}>Spazio</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <VernoMark size={30} />
+            <span style={{ fontSize: 15, fontWeight: 500, color: "#18181b" }}>{APP_NAME}</span>
+          </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             <button
@@ -168,12 +240,12 @@ export default function HomePage() {
                 gap: 6,
                 fontSize: 12,
                 fontWeight: 500,
-                color: "#1f2a27",
-                backgroundColor: "#fcfbf7",
-                border: "1px solid #cfd8d0",
-                padding: "8px 12px",
+                color: "#27272a",
+                backgroundColor: "#fafafa",
+                border: "1px solid #e4e4e7",
+                padding: "7px 12px",
                 borderRadius: 999,
-                opacity: sending || messages.length === 0 ? 0.45 : 1,
+                opacity: sending || messages.length === 0 ? 0.4 : 1,
               }}
             >
               <Plus style={{ width: 14, height: 14 }} />
@@ -190,9 +262,9 @@ export default function HomePage() {
                 alignItems: "center",
                 justifyContent: "center",
                 borderRadius: 999,
-                backgroundColor: "#fcfbf7",
-                border: "1px solid #cfd8d0",
-                color: "#3a4a45",
+                backgroundColor: "#fafafa",
+                border: "1px solid #e4e4e7",
+                color: "#27272a",
               }}
             >
               <User style={{ width: 16, height: 16 }} />
@@ -201,23 +273,57 @@ export default function HomePage() {
         </div>
 
         {accountOpen && (
-          <div style={{ maxWidth: 672, width: "100%", margin: "10px auto 0", display: "flex", justifyContent: "flex-end" }}>
+          <div
+            style={{
+              maxWidth: 672,
+              width: "100%",
+              margin: "10px auto 0",
+              display: "flex",
+              justifyContent: "flex-end",
+            }}
+          >
             <div
               style={{
                 width: 256,
                 borderRadius: 16,
-                border: "1px solid #cfd8d0",
-                backgroundColor: "#fcfbf7",
+                border: "1px solid #e4e4e7",
+                backgroundColor: "#ffffff",
                 padding: 14,
-                boxShadow: "0 10px 25px rgba(0,0,0,0.08)",
+                boxShadow: "0 12px 28px rgba(0,0,0,0.08)",
               }}
             >
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  marginBottom: 12,
+                }}
+              >
                 <div style={{ minWidth: 0 }}>
-                  <p style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "#64746e", margin: 0 }}>
+                  <p
+                    style={{
+                      fontSize: 11,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.06em",
+                      color: "#71717a",
+                      margin: 0,
+                    }}
+                  >
                     Account
                   </p>
-                  <p style={{ fontSize: 12, fontWeight: 500, color: "#1f2a27", margin: "2px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <p
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 500,
+                      color: "#18181b",
+                      margin: "2px 0 0",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
                     {userEmail}
                   </p>
                 </div>
@@ -225,7 +331,7 @@ export default function HomePage() {
                   type="button"
                   onClick={() => setAccountOpen(false)}
                   aria-label="Chiudi menu"
-                  style={{ background: "transparent", border: "none", color: "#64746e", padding: 2 }}
+                  style={{ background: "transparent", border: "none", color: "#71717a", padding: 2 }}
                 >
                   <X style={{ width: 16, height: 16 }} />
                 </button>
@@ -272,38 +378,64 @@ export default function HomePage() {
         {messages.length === 0 && (
           <div
             style={{
-              marginTop: 16,
-              borderRadius: 24,
-              border: "1px solid #d8dfd8",
-              backgroundColor: "rgba(252, 251, 247, 0.92)",
-              padding: 24,
+              margin: "auto 0",
+              padding: "32px 12px",
               textAlign: "center",
-              boxShadow: "0 2px 10px rgba(0,0,0,0.04)",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 14,
             }}
           >
-            <h1 style={{ fontSize: 20, fontWeight: 600, color: "#1f2a27", margin: "0 0 6px" }}>
-              Ciao, come stai?
+            <VernoMark size={52} />
+            <h1
+              style={{
+                fontSize: 28,
+                fontWeight: 400,
+                letterSpacing: "-0.02em",
+                color: "#18181b",
+                margin: 0,
+                fontFamily: 'Georgia, "Times New Roman", serif',
+              }}
+            >
+              {greeting.title}
             </h1>
-            <p style={{ fontSize: 14, color: "#586862", lineHeight: 1.5, margin: "0 0 16px" }}>
-              Sono qui, senza fretta. Dimmi pure cosa hai in mente o scegli uno spunto.
+            <p
+              style={{
+                fontSize: 14,
+                color: "#71717a",
+                lineHeight: 1.55,
+                margin: 0,
+                maxWidth: 360,
+              }}
+            >
+              {greeting.subtitle}
             </p>
-            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
-              {STARTER_PROMPTS.map((prompt) => (
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                justifyContent: "center",
+                gap: 8,
+                marginTop: 6,
+              }}
+            >
+              {MOOD_PROMPTS.map((item) => (
                 <button
-                  key={prompt}
+                  key={item.label}
                   type="button"
-                  onClick={() => sendMessage(prompt)}
+                  onClick={() => sendMessage(item.prompt)}
                   disabled={sending}
                   style={{
                     fontSize: 12,
-                    color: "#24332e",
-                    backgroundColor: "#f1f4f0",
-                    border: "1px solid #cfd8d0",
+                    color: "#3f3f46",
+                    backgroundColor: "#ffffff",
+                    border: "1px solid #e4e4e7",
                     padding: "8px 14px",
                     borderRadius: 999,
                   }}
                 >
-                  {prompt}
+                  {item.label}
                 </button>
               ))}
             </div>
@@ -314,15 +446,20 @@ export default function HomePage() {
           <div
             key={idx}
             style={{
-              borderRadius: 16,
+              borderRadius: 18,
               padding: "12px 16px",
               fontSize: 14,
-              lineHeight: 1.5,
+              lineHeight: 1.55,
               whiteSpace: "pre-wrap",
               maxWidth: "85%",
               ...(m.role === "user"
-                ? { backgroundColor: "#2f5d56", color: "#f7f5ef", marginLeft: "auto" }
-                : { backgroundColor: "#fcfbf7", border: "1px solid #d8dfd8", color: "#1f2a27", marginRight: "auto" }),
+                ? { backgroundColor: "#18181b", color: "#ffffff", marginLeft: "auto" }
+                : {
+                    backgroundColor: "#f7f6f3",
+                    border: "1px solid #eceae4",
+                    color: "#18181b",
+                    marginRight: "auto",
+                  }),
             }}
           >
             {m.content}
@@ -332,10 +469,10 @@ export default function HomePage() {
         {sending && (
           <div
             style={{
-              borderRadius: 16,
-              backgroundColor: "#fcfbf7",
-              border: "1px solid #d8dfd8",
-              color: "#586862",
+              borderRadius: 18,
+              backgroundColor: "#f7f6f3",
+              border: "1px solid #eceae4",
+              color: "#71717a",
               marginRight: "auto",
               padding: "12px 16px",
               fontSize: 14,
@@ -345,7 +482,7 @@ export default function HomePage() {
             }}
           >
             <Loader2 style={{ width: 16, height: 16 }} />
-            Sto pensando...
+            Ti ascolto...
           </div>
         )}
 
@@ -373,26 +510,38 @@ export default function HomePage() {
         style={{
           position: "sticky",
           bottom: 0,
-          borderTop: "1px solid #d8dfd8",
-          backgroundColor: "rgba(246, 243, 236, 0.96)",
-          backdropFilter: "blur(8px)",
-          padding: "12px 16px",
+          backgroundColor: "rgba(255, 255, 255, 0.96)",
+          backdropFilter: "blur(10px)",
+          padding: "10px 16px 16px",
         }}
       >
-        <div style={{ maxWidth: 672, width: "100%", margin: "0 auto", display: "flex", alignItems: "center", gap: 8 }}>
+        <div
+          style={{
+            maxWidth: 672,
+            width: "100%",
+            margin: "0 auto",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            backgroundColor: "#ffffff",
+            border: "1px solid #e4e4e7",
+            borderRadius: 24,
+            padding: "6px 6px 6px 16px",
+            boxShadow: "0 4px 16px rgba(0,0,0,0.04)",
+          }}
+        >
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Scrivi un messaggio..."
+            placeholder="Com'è il tuo mood oggi?"
             style={{
               flex: 1,
-              backgroundColor: "#fcfbf7",
-              border: "1px solid #cfd8d0",
-              borderRadius: 16,
-              padding: "12px 16px",
+              backgroundColor: "transparent",
+              border: "none",
+              padding: "8px 0",
               fontSize: 14,
-              color: "#1f2a27",
+              color: "#18181b",
               outline: "none",
             }}
           />
@@ -401,17 +550,17 @@ export default function HomePage() {
             disabled={sending || !input.trim()}
             aria-label="Invia messaggio"
             style={{
-              backgroundColor: "#2f5d56",
-              color: "#f7f5ef",
-              height: 44,
-              padding: "0 16px",
-              borderRadius: 16,
+              backgroundColor: "#18181b",
+              color: "#ffffff",
+              width: 38,
+              height: 38,
+              borderRadius: 999,
               border: "none",
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
-              opacity: sending || !input.trim() ? 0.45 : 1,
+              opacity: sending || !input.trim() ? 0.35 : 1,
             }}
           >
             {sending ? <Loader2 style={{ width: 16, height: 16 }} /> : <Send style={{ width: 16, height: 16 }} />}
