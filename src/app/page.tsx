@@ -3,11 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import AuthForm from "@/components/AuthForm";
-import { Send, LogOut, Loader2, Plus, User, X } from "lucide-react";
+import { Send, LogOut, Loader2, Plus, User, X, MessageSquare } from "lucide-react";
 
 interface Message {
   role: "user" | "assistant";
   content: string;
+}
+
+interface Conversation {
+  id: string;
+  title: string;
+  updated_at: string;
 }
 
 const APP_NAME = "Verno";
@@ -16,8 +22,14 @@ const MOOD_PROMPTS = [
   { label: "Sereno", prompt: "Oggi mi sento abbastanza sereno, mi va solo di chiacchierare un po'." },
   { label: "Stanco", prompt: "Sono un po' stanco, aiutami a tenere le cose semplici." },
   { label: "Testa piena", prompt: "Ho la testa piena di pensieri, aiutami a fare ordine uno alla volta." },
-  { label: "Da riordinare", prompt: "Voglio rimettere in ordine una cosa che mi pesa." },
+  { label: "Riordina", prompt: "Voglio rimettere in ordine una cosa che mi pesa." },
 ];
+
+function buildTitleFromText(text: string): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return "Nuova chat";
+  return clean.length > 36 ? `${clean.slice(0, 36).trim()}…` : clean;
+}
 
 function getGreeting(): { title: string; subtitle: string } {
   const hour = new Date().getHours();
@@ -89,8 +101,15 @@ function VernoMark({ size = 36 }: { size?: number }) {
 export default function HomePage() {
   const [sessionChecked, setSessionChecked] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+
   const [accountOpen, setAccountOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [loadingMessages, setLoadingMessages] = useState(false);
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -100,12 +119,57 @@ export default function HomePage() {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const greeting = getGreeting();
 
+  const fetchConversations = async (uid: string) => {
+    const { data, error: convErr } = await supabase
+      .from("conversations")
+      .select("id, title, updated_at")
+      .eq("user_id", uid)
+      .order("updated_at", { ascending: false })
+      .limit(30);
+
+    if (convErr) {
+      setError("Non riesco a caricare le chat salvate.");
+      return [];
+    }
+
+    const list = (data ?? []) as Conversation[];
+    setConversations(list);
+    return list;
+  };
+
+  const loadConversationMessages = async (convId: string) => {
+    setLoadingMessages(true);
+    setError(null);
+    const { data, error: msgErr } = await supabase
+      .from("messages")
+      .select("role, content")
+      .eq("conversation_id", convId)
+      .order("created_at", { ascending: true });
+
+    setLoadingMessages(false);
+    if (msgErr) {
+      setError("Errore nel recupero dei messaggi.");
+      return;
+    }
+
+    setActiveConversationId(convId);
+    setMessages((data ?? []) as Message[]);
+  };
+
   const loadSession = async () => {
     const { data } = await supabase.auth.getSession();
     const user = data.session?.user ?? null;
     setIsLoggedIn(Boolean(user));
+    setUserId(user?.id ?? null);
     setUserEmail(user?.email ?? null);
     setSessionChecked(true);
+
+    if (user) {
+      const list = await fetchConversations(user.id);
+      if (list.length > 0) {
+        await loadConversationMessages(list[0].id);
+      }
+    }
   };
 
   useEffect(() => {
@@ -113,7 +177,13 @@ export default function HomePage() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const user = session?.user ?? null;
       setIsLoggedIn(Boolean(user));
+      setUserId(user?.id ?? null);
       setUserEmail(user?.email ?? null);
+      if (!user) {
+        setConversations([]);
+        setActiveConversationId(null);
+        setMessages([]);
+      }
     });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -124,7 +194,7 @@ export default function HomePage() {
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || sending || !userId) return;
 
     const nextMessages: Message[] = [...messages, { role: "user", content: trimmed }];
     setMessages(nextMessages);
@@ -132,7 +202,35 @@ export default function HomePage() {
     setSending(true);
     setError(null);
 
+    let convId = activeConversationId;
+
     try {
+      if (!convId) {
+        const { data: created, error: createErr } = await supabase
+          .from("conversations")
+          .insert({
+            user_id: userId,
+            title: buildTitleFromText(trimmed),
+          })
+          .select("id, title, updated_at")
+          .single();
+
+        if (createErr || !created) {
+          throw new Error("Impossibile creare la conversazione.");
+        }
+        convId = created.id;
+        setActiveConversationId(convId);
+        setConversations((prev) => [created as Conversation, ...prev]);
+      }
+
+      const { error: userMsgErr } = await supabase.from("messages").insert({
+        conversation_id: convId,
+        user_id: userId,
+        role: "user",
+        content: trimmed,
+      });
+      if (userMsgErr) throw new Error("Impossibile salvare il messaggio.");
+
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -145,7 +243,25 @@ export default function HomePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Errore durante la risposta.");
 
-      setMessages([...nextMessages, { role: "assistant", content: data.reply || "" }]);
+      const reply = (data.reply || "").trim();
+      setMessages([...nextMessages, { role: "assistant", content: reply }]);
+
+      const { error: botMsgErr } = await supabase.from("messages").insert({
+        conversation_id: convId,
+        user_id: userId,
+        role: "assistant",
+        content: reply,
+      });
+      if (botMsgErr) throw new Error("Impossibile salvare la risposta.");
+
+      const nowIso = new Date().toISOString();
+      await supabase
+        .from("conversations")
+        .update({ updated_at: nowIso })
+        .eq("id", convId)
+        .eq("user_id", userId);
+
+      await fetchConversations(userId);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Errore imprevisto.");
     } finally {
@@ -160,14 +276,19 @@ export default function HomePage() {
 
   const handleNewChat = () => {
     if (sending) return;
+    setActiveConversationId(null);
     setMessages([]);
     setInput("");
     setError(null);
+    setHistoryOpen(false);
   };
 
   const handleLogout = async () => {
     setAccountOpen(false);
+    setHistoryOpen(false);
     await supabase.auth.signOut();
+    setConversations([]);
+    setActiveConversationId(null);
     setMessages([]);
     setError(null);
   };
@@ -222,7 +343,7 @@ export default function HomePage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 12,
+            gap: 10,
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -233,8 +354,30 @@ export default function HomePage() {
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             <button
               type="button"
+              onClick={() => {
+                setAccountOpen(false);
+                setHistoryOpen((v) => !v);
+              }}
+              aria-label="Cronologia chat"
+              style={{
+                display: "inline-flex",
+                width: 36,
+                height: 36,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 999,
+                backgroundColor: historyOpen ? "#f4f4f5" : "#fafafa",
+                border: "1px solid #e4e4e7",
+                color: "#27272a",
+              }}
+            >
+              <MessageSquare style={{ width: 15, height: 15 }} />
+            </button>
+
+            <button
+              type="button"
               onClick={handleNewChat}
-              disabled={sending || messages.length === 0}
+              disabled={sending}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -246,15 +389,19 @@ export default function HomePage() {
                 border: "1px solid #e4e4e7",
                 padding: "7px 12px",
                 borderRadius: 999,
-                opacity: sending || messages.length === 0 ? 0.4 : 1,
+                opacity: sending ? 0.4 : 1,
               }}
             >
               <Plus style={{ width: 14, height: 14 }} />
               Nuova chat
             </button>
+
             <button
               type="button"
-              onClick={() => setAccountOpen((v) => !v)}
+              onClick={() => {
+                setHistoryOpen(false);
+                setAccountOpen((v) => !v);
+              }}
               aria-label="Profilo e account"
               style={{
                 display: "inline-flex",
@@ -272,6 +419,97 @@ export default function HomePage() {
             </button>
           </div>
         </div>
+
+        {historyOpen && (
+          <div
+            style={{
+              maxWidth: 672,
+              width: "100%",
+              margin: "10px auto 0",
+              display: "flex",
+              justifyContent: "flex-end",
+            }}
+          >
+            <div
+              style={{
+                width: 300,
+                maxHeight: 340,
+                overflowY: "auto",
+                borderRadius: 16,
+                border: "1px solid #e4e4e7",
+                backgroundColor: "#ffffff",
+                padding: 12,
+                boxShadow: "0 12px 28px rgba(0,0,0,0.08)",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginBottom: 8,
+                  padding: "0 4px",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 11,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.06em",
+                    color: "#71717a",
+                  }}
+                >
+                  Conversazioni
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen(false)}
+                  aria-label="Chiudi cronologia"
+                  style={{ background: "transparent", border: "none", color: "#71717a", padding: 2 }}
+                >
+                  <X style={{ width: 15, height: 15 }} />
+                </button>
+              </div>
+
+              {conversations.length === 0 ? (
+                <p style={{ fontSize: 12, color: "#71717a", margin: "8px 4px" }}>
+                  Nessuna chat salvata ancora.
+                </p>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  {conversations.map((c) => {
+                    const active = c.id === activeConversationId;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={async () => {
+                          setHistoryOpen(false);
+                          await loadConversationMessages(c.id);
+                        }}
+                        style={{
+                          textAlign: "left",
+                          fontSize: 13,
+                          padding: "9px 10px",
+                          borderRadius: 10,
+                          border: "none",
+                          backgroundColor: active ? "#f4f4f5" : "transparent",
+                          color: "#18181b",
+                          fontWeight: active ? 500 : 400,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {c.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {accountOpen && (
           <div
@@ -376,7 +614,11 @@ export default function HomePage() {
           gap: 14,
         }}
       >
-        {messages.length === 0 && (
+        {loadingMessages ? (
+          <div style={{ margin: "auto", color: "#71717a" }}>
+            <Loader2 style={{ width: 20, height: 20 }} />
+          </div>
+        ) : messages.length === 0 ? (
           <div
             style={{
               margin: "auto 0",
@@ -386,6 +628,7 @@ export default function HomePage() {
               flexDirection: "column",
               alignItems: "center",
               gap: 14,
+              width: "100%",
             }}
           >
             <VernoMark size={52} />
@@ -415,10 +658,14 @@ export default function HomePage() {
             <div
               style={{
                 display: "flex",
-                flexWrap: "wrap",
+                flexWrap: "nowrap",
                 justifyContent: "center",
-                gap: 8,
+                gap: 6,
                 marginTop: 6,
+                width: "100%",
+                overflowX: "auto",
+                WebkitOverflowScrolling: "touch",
+                paddingBottom: 2,
               }}
             >
               {MOOD_PROMPTS.map((item) => (
@@ -429,10 +676,12 @@ export default function HomePage() {
                   disabled={sending}
                   style={{
                     fontSize: 12,
+                    whiteSpace: "nowrap",
+                    flexShrink: 0,
                     color: "#3f3f46",
                     backgroundColor: "#ffffff",
                     border: "1px solid #e4e4e7",
-                    padding: "8px 14px",
+                    padding: "7px 11px",
                     borderRadius: 999,
                   }}
                 >
@@ -441,7 +690,7 @@ export default function HomePage() {
               ))}
             </div>
           </div>
-        )}
+        ) : null}
 
         {messages.map((m, idx) => (
           <div
