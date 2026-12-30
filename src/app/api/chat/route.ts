@@ -3,13 +3,17 @@ import { NextRequest, NextResponse } from "next/server";
 const VERNO_SYSTEM_PROMPT = `Sei Verno. Rispondi in italiano come un amico calmo, asciutto e presente.
 Massimo 2-3 frasi brevi. Mai elenchi puntati o numerati. Mai asterischi o markdown.
 Mai "Certo", "Capisco", "Posso aiutarti", "Ti interessa sapere qualcosa di più".
-Se hai informazioni da fonti web recenti, usale con precisione senza inventare.
+Non inventare biografie, morti, incarichi o stati attuali: se non hai riscontri verificati o recenti, dillo chiaramente in una riga.
 Fai al massimo una domanda semplice solo se ha davvero senso.`;
 
 function needsWebSearch(messages: Array<{ role?: string; content?: string }>): boolean {
-  const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
-  return /\b(oggi|attuale|attualmente|notizie|morto|morta|età|anni|moglie|marito|figli|presidente|governo|2025|2026|ultimo|ultima)\b/i.test(
-    lastUser
+  const recent = messages
+    .slice(-3)
+    .map((m) => m.content ?? "")
+    .join(" ");
+
+  return /\b(oggi|attuale|attualmente|notizie|morto|morta|suicid|età|anni|moglie|marito|figli|presidente|governo|2025|2026|ultimo|ultima|cosa fa|chi è)\b/i.test(
+    recent
   );
 }
 
@@ -31,7 +35,7 @@ export async function POST(req: NextRequest) {
 
     const payload: Record<string, unknown> = {
       model: model || "openai/gpt-4o-mini",
-      temperature: 0.6,
+      temperature: 0.5,
       max_tokens: 180,
       messages: [
         { role: "system", content: VERNO_SYSTEM_PROMPT },
