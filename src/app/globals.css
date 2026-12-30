@@ -1,25 +1,30 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+* {
+  box-sizing: border-box;
+}
 
 html,
 body {
-  max-width: 100%;
-  overflow-x: hidden;
-  min-height: 100dvh;
   margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  background: linear-gradient(180deg, #f6f3ec 0%, #e9eee9 100%);
+  color: #1f2a27;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
-main,
-p,
-pre,
-textarea,
+/* Blocca gli SVG giganti se qualche classe di utility manca */
+svg {
+  display: inline-block;
+  flex-shrink: 0;
+  max-width: 24px;
+  max-height: 24px;
+}
+
+button,
 input,
-button {
-  max-width: 100%;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  box-sizing: border-box;
+textarea {
+  font-family: inherit;
 }
