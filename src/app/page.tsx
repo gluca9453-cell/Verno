@@ -46,6 +46,7 @@ function getGreeting(): { title: string; subtitle: string } {
 }
 
 function VernoMark({ size = 36 }: { size?: number }) {
+  const iconSize = Math.round(size * 0.56);
   return (
     <span
       style={{
@@ -55,19 +56,19 @@ function VernoMark({ size = 36 }: { size?: number }) {
         alignItems: "center",
         justifyContent: "center",
         borderRadius: 999,
-        backgroundColor: "#f7f5f2",
-        border: "1px solid #e7e3dc",
-        color: "#c26d4a",
+        backgroundColor: "#f7f6f3",
+        border: "1px solid #e6e3dc",
+        color: "#18181b",
         flexShrink: 0,
       }}
     >
       <svg
         viewBox="0 0 24 24"
-        width={Math.round(size * 0.56)}
-        height={Math.round(size * 0.56)}
+        width={iconSize}
+        height={iconSize}
         style={{
-          width: Math.round(size * 0.56),
-          height: Math.round(size * 0.56),
+          width: iconSize,
+          height: iconSize,
           display: "block",
           flexShrink: 0,
         }}
@@ -75,11 +76,11 @@ function VernoMark({ size = 36 }: { size?: number }) {
         stroke="currentColor"
         strokeWidth="1.9"
         strokeLinecap="round"
+        strokeLinejoin="round"
         aria-hidden="true"
       >
-        <line x1="12" y1="3" x2="12" y2="21" />
-        <line x1="4.2" y1="7.5" x2="19.8" y2="16.5" />
-        <line x1="19.8" y1="7.5" x2="4.2" y2="16.5" />
+        <path d="M5.5 9.5C7.2 15.2 9.4 18 12 18s4.8-2.8 6.5-8.5" />
+        <circle cx="12" cy="8.5" r="1.4" fill="currentColor" stroke="none" />
       </svg>
     </span>
   );
