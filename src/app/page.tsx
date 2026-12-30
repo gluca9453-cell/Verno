@@ -46,7 +46,7 @@ function getGreeting(): { title: string; subtitle: string } {
 }
 
 function VernoMark({ size = 36 }: { size?: number }) {
-  const iconSize = Math.round(size * 0.58);
+  const iconSize = Math.round(size * 0.56);
   return (
     <span
       style={{
@@ -74,14 +74,13 @@ function VernoMark({ size = 36 }: { size?: number }) {
         }}
         fill="none"
         stroke="currentColor"
-        strokeWidth="2"
+        strokeWidth="2.1"
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        <path d="M5.2 8.2L12 17.6L18.8 8.2" />
-        <path d="M8.8 14.4C10.8 16.2 13.8 16.1 16.4 13.8" />
-        <circle cx="18.8" cy="8.2" r="1.6" fill="currentColor" stroke="none" />
+        <path d="M5.2 9.2C7.1 14.8 9.6 18.2 12 18.2s4.9-3.4 6.8-9" />
+        <circle cx="12" cy="7.6" r="1.5" fill="currentColor" stroke="none" />
       </svg>
     </span>
   );
