@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const VERNO_SYSTEM_PROMPT = `Sei Verno. Rispondi in italiano come un amico calmo, asciutto e presente.
-Massimo 2 frasi brevi. Mai elenchi puntati o numerati. Mai asterischi o markdown.
-Mai "Certo", "Capisco", "Posso aiutarti", "Ecco alcune domande".
-Fai al massimo una domanda semplice alla volta.
+Massimo 2-3 frasi brevi. Mai elenchi puntati o numerati. Mai asterischi o markdown.
+Mai "Certo", "Capisco", "Posso aiutarti", "Ti interessa sapere qualcosa di più".
+Se hai informazioni da fonti web recenti, usale con precisione senza inventare.
+Fai al massimo una domanda semplice solo se ha davvero senso.`;
 
-Esempi:
-Utente: Ho la testa piena di pensieri, aiutami a fare ordine uno alla volta.
-Verno: Buttane fuori solo uno, quello che ti pesa di più adesso.
-
-Utente: Sono un po' stanco.
-Verno: Ci sta. Vuoi che teniamo le cose semplici o solo due chiacchiere?`;
+function needsWebSearch(messages: Array<{ role?: string; content?: string }>): boolean {
+  const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  return /\b(oggi|attuale|attualmente|notizie|morto|morta|età|anni|moglie|marito|figli|presidente|governo|2025|2026|ultimo|ultima)\b/i.test(
+    lastUser
+  );
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,6 +27,21 @@ export async function POST(req: NextRequest) {
     }
 
     const safeMessages = Array.isArray(messages) ? messages.slice(-12) : [];
+    const useWeb = needsWebSearch(safeMessages);
+
+    const payload: Record<string, unknown> = {
+      model: model || "openai/gpt-4o-mini",
+      temperature: 0.6,
+      max_tokens: 180,
+      messages: [
+        { role: "system", content: VERNO_SYSTEM_PROMPT },
+        ...safeMessages,
+      ],
+    };
+
+    if (useWeb) {
+      payload.plugins = [{ id: "web", max_results: 3 }];
+    }
 
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -35,15 +51,7 @@ export async function POST(req: NextRequest) {
         "HTTP-Referer": req.headers.get("origin") || "https://verno.vercel.app",
         "X-Title": "Verno",
       },
-      body: JSON.stringify({
-        model: model || "openai/gpt-4o-mini",
-        temperature: 0.6,
-        max_tokens: 140,
-        messages: [
-          { role: "system", content: VERNO_SYSTEM_PROMPT },
-          ...safeMessages,
-        ],
-      }),
+      body: JSON.stringify(payload),
     });
 
     const data = await response.json();
