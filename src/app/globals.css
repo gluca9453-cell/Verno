@@ -2,31 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --bg-top: #f4f1ea;
-  --bg-bottom: #e7ece8;
-  --surface: #fcfbf8;
-  --ink: #24302c;
-  --muted: #5d6b65;
-  --accent: #3f6f67;
-  --border: #d5ddd7;
-}
-
 html,
 body {
   max-width: 100%;
   overflow-x: hidden;
   min-height: 100dvh;
   margin: 0;
-  background: radial-gradient(circle at top, #faf8f3 0%, var(--bg-top) 48%, var(--bg-bottom) 100%) !important;
-  color: var(--ink) !important;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif !important;
   -webkit-font-smoothing: antialiased;
 }
 
 main,
-[class*="chat"],
-[class*="message"],
 p,
 pre,
 textarea,
@@ -37,21 +22,4 @@ button {
   overflow-wrap: anywhere;
   word-break: break-word;
   box-sizing: border-box;
-}
-
-main {
-  padding-inline: 16px;
-}
-
-textarea,
-input {
-  background-color: var(--surface) !important;
-  color: var(--ink) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 18px !important;
-}
-
-textarea::placeholder,
-input::placeholder {
-  color: var(--muted) !important;
 }
