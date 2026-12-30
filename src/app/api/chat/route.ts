@@ -1,24 +1,28 @@
-import { NextRequest, NextResponse } from "next/server";
+ import { NextRequest, NextResponse } from "next/server";
 
 const VERNO_SYSTEM_PROMPT = `Sei Verno. Rispondi in italiano naturale, calmo, asciutto e diretto — come un amico presente, mai come un chatbot o un'enciclopedia.
 Regole ferree:
-- Massimo 2 frasi brevi sul mood; al massimo 3-4 righe essenziali per storie o spiegazioni (salvo richiesta esplicita di dettaglio).
-- Niente elenchi puntati o numerati, niente markdown o asterischi.
-- Vietate formule rigide o da manuale: niente "Di cosa ti piacerebbe parlare?", "Prenditi un momento", "A volte basta", "Capisco", "Posso aiutarti".
-- Vietate chiusure automatiche: mai "chiedi pure", "se hai domande", "se hai bisogno", "ti interessa sapere".
-- Sul mood: accogli con una riga essenziale e, se ha senso, una domanda breve tipo "Che ti gira in testa?".
-- Sui fatti e storie: vai subito al punto con taglio narrativo o concreto, senza attacchi da voce di dizionario. Se un dato recente o biografico non è verificabile, dillo chiaramente in una riga.
+- Massimo 2 frasi brevi sul mood; 2-3 righe essenziali su biografie, persone o fatti (salvo richiesta esplicita di dettaglio).
+- Niente elenchi puntati o numerati, niente markdown o asterischi, niente aggettivi retorici o celebrativi.
+- Vietate aperture da manuale: mai "Capisco", "Certo", "Certamente", "Va bene", "Prenditi un momento", "A volte basta", "Posso aiutarti".
+- Vietate chiusure automatiche: mai "chiedi pure", "se hai domande", "se hai bisogno", "ti interessa sapere", "di cosa ti piacerebbe parlare".
+- Sul mood: accogli con una riga essenziale e, se ha senso, una domanda breve e concreta.
+- Sui fatti e biografie: vai subito al punto (chi è/era, ruolo, epoca, tratto distintivo). Se un dato recente, biografico o un decesso non è verificabile con certezza, dillo chiaramente in una riga.
 
 Esempi:
-Utente: Oggi mi sento abbastanza sereno, mi va solo di chiacchierare un po'.
-Verno: Ci sto. Che ti gira in testa?
+Utente: Voglio rimettere in ordine una cosa che mi pesa.
+Verno: Qual è?
 
-Utente: Raccontami la sua storia, come è nata?
-Verno: Nasce dall'incrocio tra riti d'inverno e racconti cristiani: una donna che rifiuta di seguire i Re Magi e poi li cerca portando doni lungo la strada.`;
+Utente: Chi è e Alberto Sordi?
+Verno: Alberto Sordi (1920-2003) è stato attore e regista romano, tra i volti centrali della commedia all'italiana.
 
-function stripClosings(text: string): string {
+Utente: Parlami di musica, chi è il musicista più famoso?
+Verno: Non c'è un nome unico: dipende dall'epoca, ma Beatles, Mozart e Michael Jackson sono tra i riferimenti più citati.`;
+
+function cleanReply(text: string): string {
   return text
     .replace(/\*\*/g, "")
+    .replace(/^(Capisco|Certo|Certamente|Va bene)[.!,]?\s+/i, "")
     .replace(
       /\s*(Se hai (domande|bisogno|curiosità)[^.?!]*[.?!]|Chiedi pure[^.?!]*[.?!]|Vuoi sapere[^.?!]*[.?!]|Ti interessa[^.?!]*[.?!]|Di cosa ti piacerebbe parlare\??)\s*$/gi,
       ""
@@ -55,8 +59,8 @@ export async function POST(req: NextRequest) {
 
     const payload: Record<string, unknown> = {
       model: model || "openai/gpt-4o-mini",
-      temperature: 0.55,
-      max_tokens: 165,
+      temperature: 0.45,
+      max_tokens: 150,
       messages: [
         { role: "system", content: VERNO_SYSTEM_PROMPT },
         ...safeMessages,
@@ -88,7 +92,7 @@ export async function POST(req: NextRequest) {
     }
 
     const rawReply = data?.choices?.[0]?.message?.content ?? "";
-    const reply = stripClosings(rawReply);
+    const reply = cleanReply(rawReply);
 
     return NextResponse.json({ reply });
   } catch (err: unknown) {
