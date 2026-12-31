@@ -1,3 +1,7 @@
+"use client";
+
+import React from "react";
+
 function VernoMark({ size = 36 }: { size?: number }) {
   const iconSize = Math.round(size * 0.56);
   return (
@@ -37,5 +41,25 @@ function VernoMark({ size = 36 }: { size?: number }) {
         <circle cx="12" cy="7.6" r="1.65" fill="#18181b" />
       </svg>
     </span>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <main
+      style={{
+        minHeight: "100dvh",
+        backgroundColor: "#faf9f6",
+        color: "#18181b",
+        display: "grid",
+        placeItems: "center",
+        padding: 24,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <VernoMark size={40} />
+        <span style={{ fontSize: 22, letterSpacing: "0.02em" }}>Verno</span>
+      </div>
+    </main>
   );
 }
