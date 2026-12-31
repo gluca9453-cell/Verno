@@ -1,5 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 
+function cleanReply(text: string): string {
+  return text
+    .replace(/\*\*/g, "")
+    .replace(
+      /^(Capisco|Certo|Certamente|Va bene|È normale sentirsi [^.!?\n]+|È un passo importante)[.!,]?\s*/i,
+      ""
+    )
+    .replace(
+      /\s*(Se hai (domande|bisogno|curiosità)[^.?!]*[.?!]|Chiedi pure[^.?!]*[.?!]|Vuoi sapere[^.?!]*[.?!]|Ti interessa[^.?!]*[.?!]|Di cosa ti piacerebbe parlare\??|È meglio chiedere direttamente[^.?!]*[.?!])\s*$/gi,
+      ""
+    )
+    .trim();
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -41,7 +55,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const reply = data?.choices?.[0]?.message?.content ?? "";
+    const rawReply = data?.choices?.[0]?.message?.content ?? "";
+    const reply = cleanReply(rawReply);
     return NextResponse.json({ reply, raw: data });
   } catch (err: unknown) {
     return NextResponse.json(
