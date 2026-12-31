@@ -1,13 +1,52 @@
-function cleanReply(text: string): string {
-  return text
-    .replace(/\*\*/g, "")
-    .replace(
-      /^(Capisco|Certo|Certamente|Va bene|È normale sentirsi [^.!?\n]+|È un passo importante)[.!,]?\s*/i,
-      ""
-    )
-    .replace(
-      /\s*(Se hai (domande|bisogno|curiosità)[^.?!]*[.?!]|Chiedi pure[^.?!]*[.?!]|Vuoi sapere[^.?!]*[.?!]|Ti interessa[^.?!]*[.?!]|Di cosa ti piacerebbe parlare\??|È meglio chiedere direttamente[^.?!]*[.?!])\s*$/gi,
-      ""
-    )
-    .trim();
+import { NextRequest, NextResponse } from "next/server";
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { messages, model, systemPrompt } = body;
+
+    const apiKey = process.env.OPENROUTER_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "OPENROUTER_API_KEY non configurata su Vercel." },
+        { status: 500 }
+      );
+    }
+
+    const formattedMessages = [
+      ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
+      ...(Array.isArray(messages) ? messages : []),
+    ];
+
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": req.headers.get("origin") || "https://verno.vercel.app",
+        "X-Title": "Verno",
+      },
+      body: JSON.stringify({
+        model: model || "openai/gpt-4o-mini",
+        messages: formattedMessages,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return NextResponse.json(
+        { error: data?.error?.message || "Errore da OpenRouter." },
+        { status: response.status }
+      );
+    }
+
+    const reply = data?.choices?.[0]?.message?.content ?? "";
+    return NextResponse.json({ reply, raw: data });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Errore interno del server." },
+      { status: 500 }
+    );
+  }
 }
