@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import React from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Verno",
-  description: "Assistente AI personale con Memory Vault",
+  description: "Spazio di conversazione Verno",
 };
 
 export default function RootLayout({
@@ -13,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="it">
-      <body className="bg-slate-950 text-slate-100 antialiased">
+      <body className="bg-[#faf9f6] text-[#18181b] antialiased">
         {children}
       </body>
     </html>
