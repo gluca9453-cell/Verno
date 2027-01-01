@@ -121,6 +121,30 @@ function nowTime() {
   });
 }
 
+function buildVaultMarkdown(items: MemoryItem[]): string {
+  const dateLabel = new Date().toISOString().slice(0, 10);
+  const activeCount = items.filter((m) => m.active).length;
+
+  const lines = [
+    "# Verno — Memory Vault",
+    "",
+    `- Esportato il: ${dateLabel}`,
+    `- Memorie totali: ${items.length}`,
+    `- Memorie attive: ${activeCount}`,
+    "",
+  ];
+
+  items.forEach((item, index) => {
+    lines.push(`## ${index + 1}. ${item.title}`);
+    lines.push(`Stato: ${item.active ? "Attiva" : "Spenta"}`);
+    lines.push("");
+    lines.push(item.detail);
+    lines.push("");
+  });
+
+  return lines.join("\n").trim();
+}
+
 export default function VernoPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -185,6 +209,59 @@ export default function VernoPage() {
 
   function removeMemory(id: string) {
     setMemories((prev) => prev.filter((m) => m.id !== id));
+  }
+
+  function downloadFile(filename: string, content: string, mimeType: string) {
+    try {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showNotice(`Scaricato ${filename}`);
+    } catch {
+      showNotice("Impossibile avviare il download");
+    }
+  }
+
+  function exportVaultMarkdown() {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    downloadFile(
+      `verno-vault-${dateStamp}.md`,
+      buildVaultMarkdown(memories),
+      "text/markdown;charset=utf-8"
+    );
+  }
+
+  function exportVaultJson() {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const payload = JSON.stringify(
+      {
+        app: "Verno",
+        exportedAt: new Date().toISOString(),
+        memories,
+      },
+      null,
+      2
+    );
+    downloadFile(
+      `verno-vault-${dateStamp}.json`,
+      payload,
+      "application/json;charset=utf-8"
+    );
+  }
+
+  async function copyVaultMarkdown() {
+    try {
+      await navigator.clipboard.writeText(buildVaultMarkdown(memories));
+      showNotice("Vault copiato in Markdown");
+    } catch {
+      showNotice("Impossibile copiare in questo browser");
+    }
   }
 
   function startNewChat() {
@@ -901,6 +978,90 @@ export default function VernoPage() {
                 }}
               >
                 Chiudi
+              </button>
+            </div>
+
+            {/* Esportazione anti-lock-in */}
+            <div
+              style={{
+                backgroundColor: "#f3efe6",
+                border: "1px solid #e2dbd0",
+                borderRadius: 14,
+                padding: 12,
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <span style={{ fontSize: 12, fontWeight: 600, color: "#2c2823" }}>
+                  Porta via il Caveau
+                </span>
+                <span style={{ fontSize: 11, color: "#7a7267" }}>
+                  {memories.length} {memories.length === 1 ? "voce" : "voci"}
+                </span>
+              </div>
+
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button
+                  onClick={exportVaultMarkdown}
+                  disabled={memories.length === 0}
+                  style={{
+                    flex: 1,
+                    minWidth: 110,
+                    border: "1px solid #dfd8ca",
+                    backgroundColor: "#fffdf9",
+                    color: "#2c2823",
+                    borderRadius: 10,
+                    padding: "7px 10px",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: memories.length === 0 ? "not-allowed" : "pointer",
+                  }}
+                >
+                  Scarica .md
+                </button>
+                <button
+                  onClick={exportVaultJson}
+                  disabled={memories.length === 0}
+                  style={{
+                    flex: 1,
+                    minWidth: 110,
+                    border: "1px solid #dfd8ca",
+                    backgroundColor: "#fffdf9",
+                    color: "#2c2823",
+                    borderRadius: 10,
+                    padding: "7px 10px",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: memories.length === 0 ? "not-allowed" : "pointer",
+                  }}
+                >
+                  Scarica .json
+                </button>
+              </div>
+
+              <button
+                onClick={copyVaultMarkdown}
+                disabled={memories.length === 0}
+                style={{
+                  border: "none",
+                  backgroundColor: "transparent",
+                  color: "#9a7736",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  padding: "2px 0",
+                  textAlign: "left",
+                  cursor: memories.length === 0 ? "not-allowed" : "pointer",
+                }}
+              >
+                Copia tutto in Markdown
               </button>
             </div>
 
