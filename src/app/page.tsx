@@ -149,6 +149,36 @@ function buildVaultMarkdown(items: MemoryItem[]): string {
   return lines.join("\n").trim();
 }
 
+function parseImportedMemories(rawText: string): MemoryItem[] | null {
+  const parsed = JSON.parse(rawText);
+  const candidates = Array.isArray(parsed)
+    ? parsed
+    : parsed && Array.isArray(parsed.memories)
+    ? parsed.memories
+    : null;
+
+  if (!candidates) return null;
+
+  const cleaned: MemoryItem[] = [];
+  for (const item of candidates) {
+    if (!item || typeof item !== "object") continue;
+    const title = typeof item.title === "string" ? item.title.trim() : "";
+    const detail = typeof item.detail === "string" ? item.detail.trim() : "";
+    if (!title || !detail) continue;
+    cleaned.push({
+      id:
+        typeof item.id === "string" && item.id.trim()
+          ? item.id.trim()
+          : crypto.randomUUID(),
+      title,
+      detail,
+      active: typeof item.active === "boolean" ? item.active : true,
+    });
+  }
+
+  return cleaned.length > 0 ? cleaned : null;
+}
+
 export default function VernoPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -156,12 +186,14 @@ export default function VernoPage() {
   const [loading, setLoading] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
   const [memories, setMemories] = useState<MemoryItem[]>(DEFAULT_MEMORIES);
+  const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
   const [newMemTitle, setNewMemTitle] = useState("");
   const [newMemDetail, setNewMemDetail] = useState("");
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
@@ -192,7 +224,7 @@ export default function VernoPage() {
 
   function showNotice(text: string) {
     setSavedNotice(text);
-    setTimeout(() => setSavedNotice(null), 2200);
+    setTimeout(() => setSavedNotice(null), 2400);
   }
 
   function addMemory(title: string, detail: string) {
@@ -214,6 +246,59 @@ export default function VernoPage() {
 
   function removeMemory(id: string) {
     setMemories((prev) => prev.filter((m) => m.id !== id));
+  }
+
+  function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = typeof reader.result === "string" ? reader.result : "";
+        const imported = parseImportedMemories(text);
+        if (!imported) {
+          showNotice("JSON non valido o senza memorie");
+          return;
+        }
+
+        if (importMode === "replace") {
+          setMemories(imported);
+          showNotice(`Caveau sostituito (${imported.length} voci)`);
+          return;
+        }
+
+        let addedCount = 0;
+        setMemories((prev) => {
+          const existingIds = new Set(prev.map((m) => m.id));
+          const existingKeys = new Set(
+            prev.map((m) => `${m.title.toLowerCase()}::${m.detail.toLowerCase()}`)
+          );
+          const merged = [...prev];
+
+          for (const item of imported) {
+            const key = `${item.title.toLowerCase()}::${item.detail.toLowerCase()}`;
+            if (existingIds.has(item.id) || existingKeys.has(key)) continue;
+            merged.push(item);
+            existingIds.add(item.id);
+            existingKeys.add(key);
+            addedCount += 1;
+          }
+          return merged;
+        });
+
+        showNotice(
+          addedCount > 0
+            ? `Importate ${addedCount} nuove voci`
+            : "Nessuna voce nuova da aggiungere"
+        );
+      } catch {
+        showNotice("Impossibile leggere il file .json");
+      }
+    };
+    reader.onerror = () => showNotice("Errore durante la lettura del file");
+    reader.readAsText(file, "utf-8");
   }
 
   function downloadFile(filename: string, content: string, mimeType: string) {
@@ -1073,6 +1158,64 @@ export default function VernoPage() {
                 </button>
               </div>
 
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 6,
+                  paddingTop: 2,
+                  flexWrap: "wrap",
+                }}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleImportFile}
+                  style={{ display: "none" }}
+                />
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  style={{
+                    border: "1px solid #dfd8ca",
+                    backgroundColor: "#fffdf9",
+                    color: "#2c2823",
+                    borderRadius: 10,
+                    padding: "6px 10px",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Importa .json
+                </button>
+
+                <div style={{ display: "flex", gap: 4 }}>
+                  {(["merge", "replace"] as const).map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => setImportMode(m)}
+                      style={{
+                        border:
+                          importMode === m
+                            ? "1px solid #7f5f24"
+                            : "1px solid #dfd8ca",
+                        backgroundColor: importMode === m ? "#7f5f24" : "#fffdf9",
+                        color: importMode === m ? "#fffdf9" : "#665f56",
+                        borderRadius: 999,
+                        padding: "4px 9px",
+                        fontSize: 11,
+                        fontWeight: 500,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {m === "merge" ? "Unisci" : "Sostituisci"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <button
                 onClick={copyVaultMarkdown}
                 disabled={memories.length === 0}
@@ -1189,40 +1332,4 @@ export default function VernoPage() {
                           cursor: "pointer",
                         }}
                       >
-                        {m.active ? "Attiva" : "Spenta"}
-                      </button>
-                      <button
-                        onClick={() => removeMemory(m.id)}
-                        style={{
-                          fontSize: 11,
-                          padding: "3px 8px",
-                          borderRadius: 999,
-                          border: "none",
-                          backgroundColor: "transparent",
-                          color: "#7a7267",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Elimina
-                      </button>
-                    </div>
-                  </div>
-                  <p
-                    style={{
-                      fontSize: 12,
-                      color: "#665f56",
-                      margin: "6px 0 0",
-                      lineHeight: 1.45,
-                    }}
-                  >
-                    {m.detail}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </aside>
-        </div>
-      )}
-    </div>
-  );
-}
+                        {m.active ? "Attiva" : "Sp
