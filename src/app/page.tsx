@@ -19,6 +19,11 @@ type MemoryItem = {
   active: boolean;
 };
 
+type PendingImport = {
+  fileName: string;
+  items: MemoryItem[];
+};
+
 const MODE_CONFIG: Record<
   Mode,
   { label: string; hint: string; policy: string; prompt: string }
@@ -179,6 +184,23 @@ function parseImportedMemories(rawText: string): MemoryItem[] | null {
   return cleaned.length > 0 ? cleaned : null;
 }
 
+function countNewMemories(current: MemoryItem[], imported: MemoryItem[]): number {
+  const existingIds = new Set(current.map((m) => m.id));
+  const existingKeys = new Set(
+    current.map((m) => `${m.title.toLowerCase()}::${m.detail.toLowerCase()}`)
+  );
+
+  let added = 0;
+  for (const item of imported) {
+    const key = `${item.title.toLowerCase()}::${item.detail.toLowerCase()}`;
+    if (existingIds.has(item.id) || existingKeys.has(key)) continue;
+    existingIds.add(item.id);
+    existingKeys.add(key);
+    added += 1;
+  }
+  return added;
+}
+
 export default function VernoPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -187,6 +209,7 @@ export default function VernoPage() {
   const [vaultOpen, setVaultOpen] = useState(false);
   const [memories, setMemories] = useState<MemoryItem[]>(DEFAULT_MEMORIES);
   const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
+  const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
   const [newMemTitle, setNewMemTitle] = useState("");
   const [newMemDetail, setNewMemDetail] = useState("");
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
@@ -221,6 +244,9 @@ export default function VernoPage() {
 
   const activeMemories = memories.filter((m) => m.active);
   const hasInput = Boolean(input.trim());
+  const pendingNewCount = pendingImport
+    ? countNewMemories(memories, pendingImport.items)
+    : 0;
 
   function showNotice(text: string) {
     setSavedNotice(text);
@@ -259,46 +285,64 @@ export default function VernoPage() {
         const text = typeof reader.result === "string" ? reader.result : "";
         const imported = parseImportedMemories(text);
         if (!imported) {
+          setPendingImport(null);
           showNotice("JSON non valido o senza memorie");
           return;
         }
 
-        if (importMode === "replace") {
-          setMemories(imported);
-          showNotice(`Caveau sostituito (${imported.length} voci)`);
-          return;
-        }
-
-        let addedCount = 0;
-        setMemories((prev) => {
-          const existingIds = new Set(prev.map((m) => m.id));
-          const existingKeys = new Set(
-            prev.map((m) => `${m.title.toLowerCase()}::${m.detail.toLowerCase()}`)
-          );
-          const merged = [...prev];
-
-          for (const item of imported) {
-            const key = `${item.title.toLowerCase()}::${item.detail.toLowerCase()}`;
-            if (existingIds.has(item.id) || existingKeys.has(key)) continue;
-            merged.push(item);
-            existingIds.add(item.id);
-            existingKeys.add(key);
-            addedCount += 1;
-          }
-          return merged;
+        setPendingImport({
+          fileName: file.name,
+          items: imported,
         });
-
-        showNotice(
-          addedCount > 0
-            ? `Importate ${addedCount} nuove voci`
-            : "Nessuna voce nuova da aggiungere"
-        );
       } catch {
+        setPendingImport(null);
         showNotice("Impossibile leggere il file .json");
       }
     };
-    reader.onerror = () => showNotice("Errore durante la lettura del file");
+    reader.onerror = () => {
+      setPendingImport(null);
+      showNotice("Errore durante la lettura del file");
+    };
     reader.readAsText(file, "utf-8");
+  }
+
+  function applyPendingImport(modeOverride?: "merge" | "replace") {
+    if (!pendingImport) return;
+    const effectiveMode = modeOverride ?? importMode;
+    const imported = pendingImport.items;
+
+    if (effectiveMode === "replace") {
+      setMemories(imported);
+      setPendingImport(null);
+      showNotice(`Caveau sostituito (${imported.length} voci)`);
+      return;
+    }
+
+    let addedCount = 0;
+    setMemories((prev) => {
+      const existingIds = new Set(prev.map((m) => m.id));
+      const existingKeys = new Set(
+        prev.map((m) => `${m.title.toLowerCase()}::${m.detail.toLowerCase()}`)
+      );
+      const merged = [...prev];
+
+      for (const item of imported) {
+        const key = `${item.title.toLowerCase()}::${item.detail.toLowerCase()}`;
+        if (existingIds.has(item.id) || existingKeys.has(key)) continue;
+        merged.push(item);
+        existingIds.add(item.id);
+        existingKeys.add(key);
+        addedCount += 1;
+      }
+      return merged;
+    });
+
+    setPendingImport(null);
+    showNotice(
+      addedCount > 0
+        ? `Importate ${addedCount} nuove voci`
+        : "Nessuna voce nuova da aggiungere"
+    );
   }
 
   function downloadFile(filename: string, content: string, mimeType: string) {
@@ -1216,98 +1260,16 @@ export default function VernoPage() {
                 </div>
               </div>
 
-              <button
-                onClick={copyVaultMarkdown}
-                disabled={memories.length === 0}
-                style={{
-                  border: "none",
-                  backgroundColor: "transparent",
-                  color: "#7f5f24",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  padding: "2px 0",
-                  textAlign: "left",
-                  cursor: memories.length === 0 ? "not-allowed" : "pointer",
-                }}
-              >
-                Copia tutto in Markdown
-              </button>
-            </div>
-
-            <div
-              style={{
-                backgroundColor: "#fffdf9",
-                border: "1px solid #e6e0d4",
-                borderRadius: 14,
-                padding: 12,
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-              }}
-            >
-              <input
-                value={newMemTitle}
-                onChange={(e) => setNewMemTitle(e.target.value)}
-                placeholder="Titolo (es. Tono di voce)"
-                style={{
-                  border: "1px solid #e2dbd0",
-                  borderRadius: 10,
-                  padding: "8px 10px",
-                  fontSize: 13,
-                  outline: "none",
-                  backgroundColor: "#faf8f4",
-                  color: "#2c2823",
-                }}
-              />
-              <textarea
-                value={newMemDetail}
-                onChange={(e) => setNewMemDetail(e.target.value)}
-                placeholder="Dettaglio da ricordare..."
-                rows={2}
-                style={{
-                  border: "1px solid #e2dbd0",
-                  borderRadius: 10,
-                  padding: "8px 10px",
-                  fontSize: 13,
-                  outline: "none",
-                  resize: "none",
-                  backgroundColor: "#faf8f4",
-                  color: "#2c2823",
-                }}
-              />
-              <button
-                onClick={() => {
-                  addMemory(newMemTitle, newMemDetail);
-                  setNewMemTitle("");
-                  setNewMemDetail("");
-                }}
-                style={{
-                  backgroundColor: "#7f5f24",
-                  color: "#fffdf9",
-                  border: "none",
-                  borderRadius: 10,
-                  padding: "8px 12px",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                Aggiungi memoria
-              </button>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {memories.map((m) => (
+              {pendingImport && (
                 <div
-                  key={m.id}
                   style={{
                     backgroundColor: "#fffdf9",
-                    border: m.active
-                      ? "1px solid #b0893e"
-                      : "1px solid #e6e0d4",
-                    borderRadius: 14,
-                    padding: 12,
-                    opacity: m.active ? 1 : 0.65,
+                    border: "1px solid #b0893e",
+                    borderRadius: 12,
+                    padding: 10,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
                   }}
                 >
                   <div
@@ -1318,54 +1280,97 @@ export default function VernoPage() {
                       gap: 8,
                     }}
                   >
-                    <strong style={{ fontSize: 13, color: "#2c2823" }}>{m.title}</strong>
-                    <div style={{ display: "flex", gap: 6 }}>
-                      <button
-                        onClick={() => toggleMemory(m.id)}
-                        style={{
-                          fontSize: 11,
-                          padding: "3px 8px",
-                          borderRadius: 999,
-                          border: "1px solid #dfd8ca",
-                          backgroundColor: m.active ? "#7f5f24" : "#f3efe6",
-                          color: m.active ? "#fffdf9" : "#4a443d",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {m.active ? "Attiva" : "Spenta"}
-                      </button>
-                      <button
-                        onClick={() => removeMemory(m.id)}
-                        style={{
-                          fontSize: 11,
-                          padding: "3px 8px",
-                          borderRadius: 999,
-                          border: "none",
-                          backgroundColor: "transparent",
-                          color: "#7a7267",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Elimina
-                      </button>
-                    </div>
+                    <strong
+                      style={{
+                        fontSize: 12,
+                        color: "#2c2823",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {pendingImport.fileName}
+                    </strong>
+                    <span style={{ fontSize: 11, color: "#7f5f24", fontWeight: 600 }}>
+                      {pendingImport.items.length} voci
+                    </span>
                   </div>
-                  <p
-                    style={{
-                      fontSize: 12,
-                      color: "#665f56",
-                      margin: "6px 0 0",
-                      lineHeight: 1.45,
-                    }}
-                  >
-                    {m.detail}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </aside>
-        </div>
-      )}
-    </div>
-  );
-}
+
+                  <div style={{ fontSize: 11, color: "#665f56" }}>
+                    In Unisci: {pendingNewCount}{" "}
+                    {pendingNewCount === 1 ? "nuova voce" : "nuove voci"} · In
+                    Sostituisci: {pendingImport.items.length} totali
+                  </div>
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    {pendingImport.items.slice(0, 3).map((item) => (
+                      <div
+                        key={item.id}
+                        style={{
+                          fontSize: 11,
+                          color: "#2c2823",
+                          backgroundColor: "#faf8f4",
+                          borderRadius: 8,
+                          padding: "5px 8px",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {item.title}
+                      </div>
+                    ))}
+                    {pendingImport.items.length > 3 && (
+                      <div style={{ fontSize: 10, color: "#7a7267" }}>
+                        +{pendingImport.items.length - 3} altre voci
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <button
+                      onClick={() => applyPendingImport("merge")}
+                      style={{
+                        flex: 1,
+                        border: "1px solid #7f5f24",
+                        backgroundColor: importMode === "merge" ? "#7f5f24" : "#fffdf9",
+                        color: importMode === "merge" ? "#fffdf9" : "#7f5f24",
+                        borderRadius: 9,
+                        padding: "6px 8px",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Conferma Unisci
+                    </button>
+                    <button
+                      onClick={() => applyPendingImport("replace")}
+                      style={{
+                        flex: 1,
+                        border: "1px solid #7f5f24",
+                        backgroundColor:
+                          importMode === "replace" ? "#7f5f24" : "#fffdf9",
+                        color: importMode === "replace" ? "#fffdf9" : "#7f5f24",
+                        borderRadius: 9,
+                        padding: "6px 8px",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Conferma Sostituisci
+                    </button>
+                    <button
+                      onClick={() => setPendingImport(null)}
+                      style={{
+                        border: "1px solid #dfd8ca",
+                        backgroundColor: "#f3efe6",
+                        color: "#4a443d",
+                        borderRadius: 9,
+                        padding: "6px 8px",
+                        fontSize: 11,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Annulla
