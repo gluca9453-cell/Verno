@@ -21,24 +21,28 @@ type MemoryItem = {
 
 const MODE_CONFIG: Record<
   Mode,
-  { label: string; hint: string; prompt: string }
+  { label: string; hint: string; policy: string; prompt: string }
 > = {
   chiaro: {
     label: "Chiaro",
     hint: "Diretto, concreto, zero giri di parole",
-    prompt: "Rispondi in modo chiaro, diretto, concreto e ben organizzato.",
+    policy: "Vault: solo attive · Rigore alto",
+    prompt:
+      "Rispondi in modo chiaro, diretto, concreto e ben organizzato. Non inventare dettagli assenti dal contesto.",
   },
   strategico: {
     label: "Strategico",
     hint: "Struttura, opzioni e prossimo passo",
+    policy: "Vault: contesto progetto · Trade-off",
     prompt:
-      "Ragiona da stratega: analizza contesto, pro/contro e chiudi con un piano d'azione concreto.",
+      "Ragiona da stratega: analizza contesto, pro/contro, esplicita le ipotesi e chiudi con un piano d'azione concreto.",
   },
   creativo: {
     label: "Creativo",
     hint: "Angoli originali, idee fuori dagli schemi",
+    policy: "Vault: esplorazione · Metafore",
     prompt:
-      "Proponi prospettive originali, metafore eleganti e soluzioni fuori dal comune.",
+      "Proponi prospettive originali, metafore eleganti e soluzioni fuori dal comune, senza spacciare idee per fatti certi.",
   },
 };
 
@@ -184,6 +188,7 @@ export default function VernoPage() {
   }, [messages, loading]);
 
   const activeMemories = memories.filter((m) => m.active);
+  const hasInput = Boolean(input.trim());
 
   function showNotice(text: string) {
     setSavedNotice(text);
@@ -438,6 +443,19 @@ export default function VernoPage() {
         .verno-bubble-user {
           max-width: 82%;
         }
+        .verno-starter-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+          gap: 10px;
+          width: 100%;
+          max-width: 680px;
+          margin-top: 20px;
+        }
+        .verno-card-desc {
+          font-size: 12px;
+          color: #7a7267;
+          line-height: 1.38;
+        }
         @media (max-width: 640px) {
           .verno-bubble-assistant {
             max-width: 100%;
@@ -445,6 +463,17 @@ export default function VernoPage() {
           }
           .verno-bubble-user {
             max-width: 90%;
+          }
+          .verno-starter-grid {
+            grid-template-columns: 1fr;
+            gap: 8px;
+            margin-top: 16px;
+          }
+          .verno-card-desc {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
           }
         }
       `}</style>
@@ -566,36 +595,46 @@ export default function VernoPage() {
         <div
           style={{
             display: "flex",
-            justifyContent: "center",
+            flexDirection: "column",
+            alignItems: "center",
             gap: 6,
-            marginBottom: 24,
-            flexWrap: "wrap",
+            marginBottom: 22,
           }}
         >
-          {(Object.keys(MODE_CONFIG) as Mode[]).map((k) => {
-            const active = mode === k;
-            return (
-              <button
-                key={k}
-                onClick={() => setMode(k)}
-                style={{
-                  padding: "6px 14px",
-                  borderRadius: 999,
-                  fontSize: 13,
-                  fontWeight: 500,
-                  cursor: "pointer",
-                  border: active
-                    ? "1px solid #9a7736"
-                    : "1px solid #e2dbd0",
-                  backgroundColor: active ? "#9a7736" : "#fffdf9",
-                  color: active ? "#fffdf9" : "#665f56",
-                  transition: "all 0.15s ease",
-                }}
-              >
-                {MODE_CONFIG[k].label}
-              </button>
-            );
-          })}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              gap: 6,
+              flexWrap: "wrap",
+            }}
+          >
+            {(Object.keys(MODE_CONFIG) as Mode[]).map((k) => {
+              const active = mode === k;
+              return (
+                <button
+                  key={k}
+                  onClick={() => setMode(k)}
+                  style={{
+                    padding: "6px 14px",
+                    borderRadius: 999,
+                    fontSize: 13,
+                    fontWeight: 500,
+                    cursor: "pointer",
+                    border: active ? "1px solid #7f5f24" : "1px solid #e2dbd0",
+                    backgroundColor: active ? "#7f5f24" : "#fffdf9",
+                    color: active ? "#fffdf9" : "#665f56",
+                    transition: "all 0.15s ease",
+                  }}
+                >
+                  {MODE_CONFIG[k].label}
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ fontSize: 11, color: "#877f73" }}>
+            {MODE_CONFIG[mode].policy}
+          </div>
         </div>
 
         {messages.length === 0 ? (
@@ -607,14 +646,14 @@ export default function VernoPage() {
               alignItems: "center",
               justifyContent: "center",
               textAlign: "center",
-              padding: "32px 0",
+              padding: "16px 0",
             }}
           >
-            <VernoMark size={56} />
+            <VernoMark size={52} />
             <h1
               style={{
-                marginTop: 18,
-                fontSize: 28,
+                marginTop: 14,
+                fontSize: 26,
                 fontWeight: 600,
                 letterSpacing: "-0.03em",
                 color: "#2c2823",
@@ -624,42 +663,33 @@ export default function VernoPage() {
             </h1>
             <p
               style={{
-                marginTop: 8,
-                fontSize: 15,
+                marginTop: 6,
+                fontSize: 14,
                 color: "#7a7267",
                 maxWidth: 440,
-                lineHeight: 1.5,
+                lineHeight: 1.48,
               }}
             >
               {MODE_CONFIG[mode].hint}. Ogni risposta usa il contesto che tieni
               acceso nel tuo Memory Vault.
             </p>
 
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                gap: 10,
-                width: "100%",
-                maxWidth: 680,
-                marginTop: 28,
-              }}
-            >
+            <div className="verno-starter-grid">
               {[
                 {
                   title: "Rendi unico un progetto",
                   prompt:
-                    "Aiutami a trovare 3 idee originali che differenzino davvero il mio progetto dalla concorrenza.",
+                    "3 idee originali per differenziare Verno dalle chat standard.",
                 },
                 {
                   title: "Trasforma caos in piano",
                   prompt:
-                    "Ho troppe idee aperte: aiutami a scegliere le 2 priorità più importanti e a creare un piano per questa settimana.",
+                    "Aiutami a scegliere 2 priorità per questa settimana e un piano.",
                 },
                 {
                   title: "Scrivi con stile",
                   prompt:
-                    "Scrivi una presentazione breve, elegante e memorabile di ciò che faccio, senza frasi fatte.",
+                    "Presentazione breve ed elegante di Verno, senza frasi fatte.",
                 },
               ].map((card) => (
                 <button
@@ -667,8 +697,8 @@ export default function VernoPage() {
                   onClick={() => handleSend(card.prompt)}
                   style={{
                     textAlign: "left",
-                    padding: "14px 16px",
-                    borderRadius: 14,
+                    padding: "11px 14px",
+                    borderRadius: 13,
                     border: "1px solid #e6e0d4",
                     backgroundColor: "#fffdf9",
                     color: "#2c2823",
@@ -679,15 +709,13 @@ export default function VernoPage() {
                     style={{
                       fontSize: 13,
                       fontWeight: 600,
-                      marginBottom: 4,
+                      marginBottom: 3,
                       color: "#2c2823",
                     }}
                   >
                     {card.title}
                   </div>
-                  <div style={{ fontSize: 12, color: "#7a7267", lineHeight: 1.4 }}>
-                    {card.prompt}
-                  </div>
+                  <div className="verno-card-desc">{card.prompt}</div>
                 </button>
               ))}
             </div>
@@ -710,11 +738,9 @@ export default function VernoPage() {
                       : "verno-bubble-assistant"
                   }
                   style={{
-                    padding:
-                      m.role === "user" ? "12px 16px" : "16px 19px",
+                    padding: m.role === "user" ? "12px 16px" : "16px 19px",
                     borderRadius: 16,
-                    backgroundColor:
-                      m.role === "user" ? "#efe6d5" : "#fffdf9",
+                    backgroundColor: m.role === "user" ? "#efe6d5" : "#fffdf9",
                     color: m.role === "user" ? "#3c352d" : "#2c2823",
                     border:
                       m.role === "user"
@@ -776,7 +802,7 @@ export default function VernoPage() {
                             background: "none",
                             border: "none",
                             padding: 0,
-                            color: "#9a7736",
+                            color: "#7f5f24",
                             fontSize: 11,
                             fontWeight: 600,
                             cursor: "pointer",
@@ -885,16 +911,17 @@ export default function VernoPage() {
           ) : (
             <button
               onClick={() => handleSend()}
-              disabled={!input.trim()}
+              disabled={!hasInput}
               style={{
                 padding: "9px 18px",
                 borderRadius: 999,
-                border: "none",
-                backgroundColor: !input.trim() ? "#e7e1d5" : "#9a7736",
-                color: !input.trim() ? "#8c8478" : "#fffdf9",
+                border: hasInput ? "1px solid #6b4f1d" : "none",
+                backgroundColor: hasInput ? "#7f5f24" : "#e7e1d5",
+                color: hasInput ? "#fffdf9" : "#8c8478",
                 fontSize: 13,
                 fontWeight: 600,
-                cursor: !input.trim() ? "not-allowed" : "pointer",
+                cursor: hasInput ? "pointer" : "not-allowed",
+                transition: "background-color 0.15s ease",
               }}
             >
               Invia
@@ -981,7 +1008,6 @@ export default function VernoPage() {
               </button>
             </div>
 
-            {/* Esportazione anti-lock-in */}
             <div
               style={{
                 backgroundColor: "#f3efe6",
@@ -1053,7 +1079,7 @@ export default function VernoPage() {
                 style={{
                   border: "none",
                   backgroundColor: "transparent",
-                  color: "#9a7736",
+                  color: "#7f5f24",
                   fontSize: 12,
                   fontWeight: 600,
                   padding: "2px 0",
@@ -1113,7 +1139,7 @@ export default function VernoPage() {
                   setNewMemDetail("");
                 }}
                 style={{
-                  backgroundColor: "#9a7736",
+                  backgroundColor: "#7f5f24",
                   color: "#fffdf9",
                   border: "none",
                   borderRadius: 10,
@@ -1158,7 +1184,7 @@ export default function VernoPage() {
                           padding: "3px 8px",
                           borderRadius: 999,
                           border: "1px solid #dfd8ca",
-                          backgroundColor: m.active ? "#9a7736" : "#f3efe6",
+                          backgroundColor: m.active ? "#7f5f24" : "#f3efe6",
                           color: m.active ? "#fffdf9" : "#4a443d",
                           cursor: "pointer",
                         }}
