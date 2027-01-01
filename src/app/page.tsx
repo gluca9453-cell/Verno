@@ -1,8 +1,1041 @@
-const abortRef = useRef<AbortController | null>(null);
+"use client";
 
-function stopStreaming() {
-  abortRef.current?.abort();
-  abortRef.current = null;
-  setLoading(false);
-  showNotice("Generazione interrotta");
+import React, { useState, useRef, useEffect } from "react";
+
+type Mode = "chiaro" | "strategico" | "creativo";
+
+type Message = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  mode?: Mode;
+  timestamp: string;
+};
+
+type MemoryItem = {
+  id: string;
+  title: string;
+  detail: string;
+  active: boolean;
+};
+
+const MODE_CONFIG: Record<
+  Mode,
+  { label: string; hint: string; prompt: string }
+> = {
+  chiaro: {
+    label: "Chiaro",
+    hint: "Diretto, concreto, zero giri di parole",
+    prompt: "Rispondi in modo chiaro, diretto, concreto e ben organizzato.",
+  },
+  strategico: {
+    label: "Strategico",
+    hint: "Struttura, opzioni e prossimo passo",
+    prompt:
+      "Ragiona da stratega: analizza contesto, pro/contro e chiudi con un piano d'azione concreto.",
+  },
+  creativo: {
+    label: "Creativo",
+    hint: "Angoli originali, idee fuori dagli schemi",
+    prompt:
+      "Proponi prospettive originali, metafore eleganti e soluzioni fuori dal comune.",
+  },
+};
+
+const DEFAULT_MEMORIES: MemoryItem[] = [
+  {
+    id: "m1",
+    title: "Identità Verno",
+    detail: "Tono elegante, essenziale, orientato alla qualità e alla chiarezza.",
+    active: true,
+  },
+  {
+    id: "m2",
+    title: "Obiettivo attuale",
+    detail: "Costruire un'esperienza AI unica, diversa dalle solite chat standard.",
+    active: true,
+  },
+];
+
+function cleanOutput(text: string): string {
+  return text
+    .replace(/\*\*/g, "")
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(
+      /^(Capisco|Certo|Certamente|Va bene|È normale sentirsi [^.!?\n]+|È un passo importante)[.!,]?\s*/i,
+      ""
+    )
+    .replace(
+      /\s*(Se hai (domande|bisogno|curiosità)[^.?!]*[.?!]|Chiedi pure[^.?!]*[.?!]|Vuoi sapere[^.?!]*[.?!]|Ti interessa[^.?!]*[.?!]|Di cosa ti piacerebbe parlare\??|È meglio chiedere direttamente[^.?!]*[.?!])\s*$/gi,
+      ""
+    )
+    .trim();
+}
+
+function VernoMark({ size = 36 }: { size?: number }) {
+  const iconSize = Math.round(size * 0.56);
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        width: size,
+        height: size,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: 999,
+        backgroundColor: "#faf9f6",
+        border: "1px solid #e5dfd2",
+        flexShrink: 0,
+      }}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width={iconSize}
+        height={iconSize}
+        style={{
+          width: iconSize,
+          height: iconSize,
+          display: "block",
+          flexShrink: 0,
+        }}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M5.2 9.2C7.1 14.8 9.6 18.2 12 18.2s4.9-3.4 6.8-9"
+          stroke="#b0893e"
+          strokeWidth="2.2"
+        />
+        <circle cx="12" cy="7.6" r="1.65" fill="#464039" />
+      </svg>
+    </span>
+  );
+}
+
+function nowTime() {
+  return new Date().toLocaleTimeString("it-IT", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export default function VernoPage() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [mode, setMode] = useState<Mode>("chiaro");
+  const [loading, setLoading] = useState(false);
+  const [vaultOpen, setVaultOpen] = useState(false);
+  const [memories, setMemories] = useState<MemoryItem[]>(DEFAULT_MEMORIES);
+  const [newMemTitle, setNewMemTitle] = useState("");
+  const [newMemDetail, setNewMemDetail] = useState("");
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("verno_memories_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) setMemories(parsed);
+      }
+    } catch {
+      // ignora errori storage
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("verno_memories_v1", JSON.stringify(memories));
+    } catch {
+      // ignora errori storage
+    }
+  }, [memories]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
+
+  const activeMemories = memories.filter((m) => m.active);
+
+  function showNotice(text: string) {
+    setSavedNotice(text);
+    setTimeout(() => setSavedNotice(null), 2200);
+  }
+
+  function addMemory(title: string, detail: string) {
+    const t = title.trim();
+    const d = detail.trim();
+    if (!t || !d) return;
+    setMemories((prev) => [
+      { id: crypto.randomUUID(), title: t, detail: d, active: true },
+      ...prev,
+    ]);
+    showNotice("Salvato nel Memory Vault");
+  }
+
+  function toggleMemory(id: string) {
+    setMemories((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, active: !m.active } : m))
+    );
+  }
+
+  function removeMemory(id: string) {
+    setMemories((prev) => prev.filter((m) => m.id !== id));
+  }
+
+  function startNewChat() {
+    if (loading) return;
+    setMessages([]);
+    setInput("");
+    showNotice("Nuova chat avviata");
+  }
+
+  function stopStreaming() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+    showNotice("Generazione interrotta");
+  }
+
+  async function copyMessage(id: string, content: string) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedId(id);
+      showNotice("Risposta copiata");
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+    } catch {
+      showNotice("Impossibile copiare in questo browser");
+    }
+  }
+
+  async function handleSend(textOverride?: string) {
+    const text = (textOverride ?? input).trim();
+    if (!text || loading) return;
+
+    const userMsg: Message = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: text,
+      mode,
+      timestamp: nowTime(),
+    };
+
+    const assistantId = crypto.randomUUID();
+    const assistantMsg: Message = {
+      id: assistantId,
+      role: "assistant",
+      content: "",
+      mode,
+      timestamp: nowTime(),
+    };
+
+    const historyForApi = [...messages, userMsg].map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
+    setMessages((prev) => [...prev, userMsg, assistantMsg]);
+    if (!textOverride) setInput("");
+    setLoading(true);
+
+    const memoryContext =
+      activeMemories.length > 0
+        ? `\n\nContesto attivo dal Memory Vault dell'utente:\n${activeMemories
+            .map((m) => `- ${m.title}: ${m.detail}`)
+            .join("\n")}`
+        : "";
+
+    const systemPrompt = `${MODE_CONFIG[mode].prompt}${memoryContext}`;
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          mode,
+          system: systemPrompt,
+          systemPrompt,
+          messages: historyForApi,
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const contentType = res.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        const data = await res.json();
+        const reply = cleanOutput(
+          data.reply ||
+            data.message ||
+            data.content ||
+            data.text ||
+            "Risposta ricevuta, ma il formato del server non contiene testo."
+        );
+
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, content: reply } : m))
+        );
+        return;
+      }
+
+      if (!res.body) {
+        throw new Error("Stream non disponibile");
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let accumulated = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        accumulated += decoder.decode(value, { stream: true });
+        const liveText = cleanOutput(accumulated);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId ? { ...m, content: liveText } : m
+          )
+        );
+      }
+
+      const finalText = cleanOutput(accumulated);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId
+            ? {
+                ...m,
+                content: finalText || "Nessun testo ricevuto dallo stream.",
+              }
+            : m
+        )
+      );
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId
+            ? {
+                ...m,
+                content:
+                  "Non riesco ancora a contattare `/api/chat`. Controlla che la route API e le variabili di ambiente siano configurate su Vercel.",
+              }
+            : m
+        )
+      );
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div
+      style={{
+        minHeight: "100dvh",
+        backgroundColor: "#faf8f4",
+        color: "#2c2823",
+        fontFamily:
+          '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      <style>{`
+        .verno-bubble-assistant {
+          max-width: 82%;
+        }
+        .verno-bubble-user {
+          max-width: 82%;
+        }
+        @media (max-width: 640px) {
+          .verno-bubble-assistant {
+            max-width: 100%;
+            width: 100%;
+          }
+          .verno-bubble-user {
+            max-width: 90%;
+          }
+        }
+      `}</style>
+
+      <header
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 20,
+          backgroundColor: "rgba(250, 248, 244, 0.94)",
+          backdropFilter: "blur(10px)",
+          borderBottom: "1px solid #e6e0d4",
+          padding: "12px 16px",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 880,
+            margin: "0 auto",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            <VernoMark size={34} />
+            <div style={{ minWidth: 0 }}>
+              <div
+                style={{
+                  fontWeight: 600,
+                  fontSize: 16,
+                  letterSpacing: "-0.02em",
+                  lineHeight: 1.1,
+                  color: "#2c2823",
+                }}
+              >
+                Verno
+              </div>
+              <div
+                style={{
+                  fontSize: 11,
+                  color: "#7a7267",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {MODE_CONFIG[mode].label} · {activeMemories.length} memorie
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+            {messages.length > 0 && (
+              <button
+                onClick={startNewChat}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  whiteSpace: "nowrap",
+                  padding: "7px 11px",
+                  borderRadius: 999,
+                  border: "1px solid #dfd8ca",
+                  backgroundColor: "#f3efe6",
+                  color: "#4a443d",
+                  fontSize: 12,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                }}
+              >
+                Nuova chat
+              </button>
+            )}
+
+            <button
+              onClick={() => setVaultOpen(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                whiteSpace: "nowrap",
+                gap: 6,
+                padding: "7px 12px",
+                borderRadius: 999,
+                border: "1px solid #dfd8ca",
+                backgroundColor: "#fffdf9",
+                color: "#2c2823",
+                fontSize: 12,
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+            >
+              <span
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 999,
+                  backgroundColor: "#b0893e",
+                  display: "inline-block",
+                }}
+              />
+              Vault ({activeMemories.length})
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main
+        style={{
+          flex: 1,
+          width: "100%",
+          maxWidth: 880,
+          margin: "0 auto",
+          padding: "20px 16px 160px",
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            gap: 6,
+            marginBottom: 24,
+            flexWrap: "wrap",
+          }}
+        >
+          {(Object.keys(MODE_CONFIG) as Mode[]).map((k) => {
+            const active = mode === k;
+            return (
+              <button
+                key={k}
+                onClick={() => setMode(k)}
+                style={{
+                  padding: "6px 14px",
+                  borderRadius: 999,
+                  fontSize: 13,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                  border: active
+                    ? "1px solid #9a7736"
+                    : "1px solid #e2dbd0",
+                  backgroundColor: active ? "#9a7736" : "#fffdf9",
+                  color: active ? "#fffdf9" : "#665f56",
+                  transition: "all 0.15s ease",
+                }}
+              >
+                {MODE_CONFIG[k].label}
+              </button>
+            );
+          })}
+        </div>
+
+        {messages.length === 0 ? (
+          <div
+            style={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              textAlign: "center",
+              padding: "32px 0",
+            }}
+          >
+            <VernoMark size={56} />
+            <h1
+              style={{
+                marginTop: 18,
+                fontSize: 28,
+                fontWeight: 600,
+                letterSpacing: "-0.03em",
+                color: "#2c2823",
+              }}
+            >
+              Pensa con calma. Costruisci meglio.
+            </h1>
+            <p
+              style={{
+                marginTop: 8,
+                fontSize: 15,
+                color: "#7a7267",
+                maxWidth: 440,
+                lineHeight: 1.5,
+              }}
+            >
+              {MODE_CONFIG[mode].hint}. Ogni risposta usa il contesto che tieni
+              acceso nel tuo Memory Vault.
+            </p>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: 10,
+                width: "100%",
+                maxWidth: 680,
+                marginTop: 28,
+              }}
+            >
+              {[
+                {
+                  title: "Rendi unico un progetto",
+                  prompt:
+                    "Aiutami a trovare 3 idee originali che differenzino davvero il mio progetto dalla concorrenza.",
+                },
+                {
+                  title: "Trasforma caos in piano",
+                  prompt:
+                    "Ho troppe idee aperte: aiutami a scegliere le 2 priorità più importanti e a creare un piano per questa settimana.",
+                },
+                {
+                  title: "Scrivi con stile",
+                  prompt:
+                    "Scrivi una presentazione breve, elegante e memorabile di ciò che faccio, senza frasi fatte.",
+                },
+              ].map((card) => (
+                <button
+                  key={card.title}
+                  onClick={() => handleSend(card.prompt)}
+                  style={{
+                    textAlign: "left",
+                    padding: "14px 16px",
+                    borderRadius: 14,
+                    border: "1px solid #e6e0d4",
+                    backgroundColor: "#fffdf9",
+                    color: "#2c2823",
+                    cursor: "pointer",
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 600,
+                      marginBottom: 4,
+                      color: "#2c2823",
+                    }}
+                  >
+                    {card.title}
+                  </div>
+                  <div style={{ fontSize: 12, color: "#7a7267", lineHeight: 1.4 }}>
+                    {card.prompt}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            {messages.map((m) => (
+              <div
+                key={m.id}
+                style={{
+                  display: "flex",
+                  justifyContent:
+                    m.role === "user" ? "flex-end" : "flex-start",
+                }}
+              >
+                <div
+                  className={
+                    m.role === "user"
+                      ? "verno-bubble-user"
+                      : "verno-bubble-assistant"
+                  }
+                  style={{
+                    padding:
+                      m.role === "user" ? "12px 16px" : "16px 19px",
+                    borderRadius: 16,
+                    backgroundColor:
+                      m.role === "user" ? "#4b453e" : "#fffdf9",
+                    color: m.role === "user" ? "#faf8f4" : "#2c2823",
+                    border:
+                      m.role === "user"
+                        ? "1px solid #4b453e"
+                        : "1px solid #e6e0d4",
+                    fontSize: 15,
+                    lineHeight: 1.62,
+                    whiteSpace: "pre-wrap",
+                    boxShadow:
+                      m.role === "assistant"
+                        ? "0 2px 10px rgba(75, 69, 62, 0.04)"
+                        : "none",
+                  }}
+                >
+                  {m.content || (loading && m.role === "assistant" ? "..." : "")}
+
+                  <div
+                    style={{
+                      marginTop: 10,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                      flexWrap: "wrap",
+                      fontSize: 11,
+                      color: m.role === "user" ? "#dcd4c8" : "#877f73",
+                    }}
+                  >
+                    <span>
+                      {m.mode ? `${MODE_CONFIG[m.mode].label} · ` : ""}
+                      {m.timestamp}
+                    </span>
+
+                    {m.role === "assistant" && m.content && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                        <button
+                          onClick={() => copyMessage(m.id, m.content)}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            padding: 0,
+                            color: "#665f56",
+                            fontSize: 11,
+                            fontWeight: 500,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {copiedId === m.id ? "Copiato" : "Copia"}
+                        </button>
+
+                        <button
+                          onClick={() =>
+                            addMemory(
+                              `Nota ${m.timestamp}`,
+                              m.content.slice(0, 180)
+                            )
+                          }
+                          style={{
+                            background: "none",
+                            border: "none",
+                            padding: 0,
+                            color: "#9a7736",
+                            fontSize: 11,
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          }}
+                        >
+                          + Salva nel Vault
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {loading && (
+              <div
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "10px 14px",
+                  borderRadius: 14,
+                  border: "1px solid #e6e0d4",
+                  backgroundColor: "#fffdf9",
+                  fontSize: 13,
+                  color: "#7a7267",
+                  width: "fit-content",
+                }}
+              >
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 999,
+                    backgroundColor: "#b0893e",
+                  }}
+                />
+                Verno sta elaborando in modalità {MODE_CONFIG[mode].label}...
+              </div>
+            )}
+            <div ref={bottomRef} />
+          </div>
+        )}
+      </main>
+
+      <div
+        style={{
+          position: "fixed",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          padding: "12px 16px 20px",
+          background:
+            "linear-gradient(to top, #faf8f4 72%, rgba(250,248,244,0))",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 880,
+            margin: "0 auto",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            backgroundColor: "#fffdf9",
+            border: "1px solid #dfd8ca",
+            borderRadius: 999,
+            padding: "6px 6px 6px 16px",
+            boxShadow: "0 4px 20px rgba(75,69,62,0.06)",
+          }}
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                handleSend();
+              }
+            }}
+            placeholder={`Chiedi a Verno (${MODE_CONFIG[mode].label})...`}
+            style={{
+              flex: 1,
+              border: "none",
+              outline: "none",
+              background: "transparent",
+              fontSize: 15,
+              color: "#2c2823",
+            }}
+          />
+          {loading ? (
+            <button
+              onClick={stopStreaming}
+              style={{
+                padding: "9px 16px",
+                borderRadius: 999,
+                border: "1px solid #dfd8ca",
+                backgroundColor: "#f3efe6",
+                color: "#4a443d",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              Stop
+            </button>
+          ) : (
+            <button
+              onClick={() => handleSend()}
+              disabled={!input.trim()}
+              style={{
+                padding: "9px 18px",
+                borderRadius: 999,
+                border: "none",
+                backgroundColor: !input.trim() ? "#e7e1d5" : "#9a7736",
+                color: !input.trim() ? "#8c8478" : "#fffdf9",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: !input.trim() ? "not-allowed" : "pointer",
+              }}
+            >
+              Invia
+            </button>
+          )}
+        </div>
+      </div>
+
+      {savedNotice && (
+        <div
+          style={{
+            position: "fixed",
+            top: 72,
+            left: "50%",
+            transform: "translateX(-50%)",
+            backgroundColor: "#4b453e",
+            color: "#faf8f4",
+            padding: "7px 14px",
+            borderRadius: 999,
+            fontSize: 12,
+            fontWeight: 500,
+            zIndex: 50,
+          }}
+        >
+          {savedNotice}
+        </div>
+      )}
+
+      {vaultOpen && (
+        <div
+          onClick={() => setVaultOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(44,40,35,0.28)",
+            zIndex: 40,
+            display: "flex",
+            justifyContent: "flex-end",
+          }}
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 380,
+              height: "100%",
+              backgroundColor: "#faf8f4",
+              borderLeft: "1px solid #e6e0d4",
+              padding: 20,
+              display: "flex",
+              flexDirection: "column",
+              gap: 16,
+              overflowY: "auto",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <div>
+                <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0, color: "#2c2823" }}>
+                  Memory Vault
+                </h2>
+                <p style={{ fontSize: 12, color: "#7a7267", margin: "2px 0 0" }}>
+                  Scegli cosa Verno deve ricordare ora
+                </p>
+              </div>
+              <button
+                onClick={() => setVaultOpen(false)}
+                style={{
+                  border: "1px solid #dfd8ca",
+                  background: "#fffdf9",
+                  color: "#2c2823",
+                  borderRadius: 999,
+                  padding: "6px 12px",
+                  fontSize: 12,
+                  cursor: "pointer",
+                }}
+              >
+                Chiudi
+              </button>
+            </div>
+
+            <div
+              style={{
+                backgroundColor: "#fffdf9",
+                border: "1px solid #e6e0d4",
+                borderRadius: 14,
+                padding: 12,
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+              }}
+            >
+              <input
+                value={newMemTitle}
+                onChange={(e) => setNewMemTitle(e.target.value)}
+                placeholder="Titolo (es. Tono di voce)"
+                style={{
+                  border: "1px solid #e2dbd0",
+                  borderRadius: 10,
+                  padding: "8px 10px",
+                  fontSize: 13,
+                  outline: "none",
+                  backgroundColor: "#faf8f4",
+                  color: "#2c2823",
+                }}
+              />
+              <textarea
+                value={newMemDetail}
+                onChange={(e) => setNewMemDetail(e.target.value)}
+                placeholder="Dettaglio da ricordare..."
+                rows={2}
+                style={{
+                  border: "1px solid #e2dbd0",
+                  borderRadius: 10,
+                  padding: "8px 10px",
+                  fontSize: 13,
+                  outline: "none",
+                  resize: "none",
+                  backgroundColor: "#faf8f4",
+                  color: "#2c2823",
+                }}
+              />
+              <button
+                onClick={() => {
+                  addMemory(newMemTitle, newMemDetail);
+                  setNewMemTitle("");
+                  setNewMemDetail("");
+                }}
+                style={{
+                  backgroundColor: "#9a7736",
+                  color: "#fffdf9",
+                  border: "none",
+                  borderRadius: 10,
+                  padding: "8px 12px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Aggiungi memoria
+              </button>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {memories.map((m) => (
+                <div
+                  key={m.id}
+                  style={{
+                    backgroundColor: "#fffdf9",
+                    border: m.active
+                      ? "1px solid #b0893e"
+                      : "1px solid #e6e0d4",
+                    borderRadius: 14,
+                    padding: 12,
+                    opacity: m.active ? 1 : 0.65,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <strong style={{ fontSize: 13, color: "#2c2823" }}>{m.title}</strong>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button
+                        onClick={() => toggleMemory(m.id)}
+                        style={{
+                          fontSize: 11,
+                          padding: "3px 8px",
+                          borderRadius: 999,
+                          border: "1px solid #dfd8ca",
+                          backgroundColor: m.active ? "#9a7736" : "#f3efe6",
+                          color: m.active ? "#fffdf9" : "#4a443d",
+                          cursor: "pointer",
+                        }}
+                      >
+                        {m.active ? "Attiva" : "Spenta"}
+                      </button>
+                      <button
+                        onClick={() => removeMemory(m.id)}
+                        style={{
+                          fontSize: 11,
+                          padding: "3px 8px",
+                          borderRadius: 999,
+                          border: "none",
+                          backgroundColor: "transparent",
+                          color: "#7a7267",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Elimina
+                      </button>
+                    </div>
+                  </div>
+                  <p
+                    style={{
+                      fontSize: 12,
+                      color: "#665f56",
+                      margin: "6px 0 0",
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    {m.detail}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
 }
