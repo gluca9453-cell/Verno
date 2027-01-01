@@ -637,11 +637,11 @@ export default function VernoPage() {
                       m.role === "user" ? "12px 16px" : "16px 19px",
                     borderRadius: 16,
                     backgroundColor:
-                      m.role === "user" ? "#4b453e" : "#fffdf9",
-                    color: m.role === "user" ? "#faf8f4" : "#2c2823",
+                      m.role === "user" ? "#efe6d5" : "#fffdf9",
+                    color: m.role === "user" ? "#3c352d" : "#2c2823",
                     border:
                       m.role === "user"
-                        ? "1px solid #4b453e"
+                        ? "1px solid #dfd3bc"
                         : "1px solid #e6e0d4",
                     fontSize: 15,
                     lineHeight: 1.62,
@@ -663,7 +663,7 @@ export default function VernoPage() {
                       gap: 12,
                       flexWrap: "wrap",
                       fontSize: 11,
-                      color: m.role === "user" ? "#dcd4c8" : "#877f73",
+                      color: m.role === "user" ? "#7a7064" : "#877f73",
                     }}
                   >
                     <span>
