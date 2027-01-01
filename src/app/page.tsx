@@ -116,6 +116,7 @@ export default function VernoPage() {
   const [newMemTitle, setNewMemTitle] = useState("");
   const [newMemDetail, setNewMemDetail] = useState("");
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -144,6 +145,11 @@ export default function VernoPage() {
 
   const activeMemories = memories.filter((m) => m.active);
 
+  function showNotice(text: string) {
+    setSavedNotice(text);
+    setTimeout(() => setSavedNotice(null), 2200);
+  }
+
   function addMemory(title: string, detail: string) {
     const t = title.trim();
     const d = detail.trim();
@@ -152,8 +158,7 @@ export default function VernoPage() {
       { id: crypto.randomUUID(), title: t, detail: d, active: true },
       ...prev,
     ]);
-    setSavedNotice("Salvato nel Memory Vault");
-    setTimeout(() => setSavedNotice(null), 2200);
+    showNotice("Salvato nel Memory Vault");
   }
 
   function toggleMemory(id: string) {
@@ -164,6 +169,24 @@ export default function VernoPage() {
 
   function removeMemory(id: string) {
     setMemories((prev) => prev.filter((m) => m.id !== id));
+  }
+
+  function startNewAtelier() {
+    if (loading) return;
+    setMessages([]);
+    setInput("");
+    showNotice("Nuovo Atelier avviato");
+  }
+
+  async function copyMessage(id: string, content: string) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedId(id);
+      showNotice("Risposta copiata");
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+    } catch {
+      showNotice("Impossibile copiare in questo browser");
+    }
   }
 
   async function handleSend(textOverride?: string) {
@@ -185,7 +208,7 @@ export default function VernoPage() {
     const memoryContext =
       activeMemories.length > 0
         ? `\n\nContesto attivo dal Memory Vault dell'utente:\n${activeMemories
-            .map((m) => `- ${m.title}: ${m.detail}`)
+            .map((m) => `- ${m.title}:${m.detail}`)
             .join("\n")}`
         : "";
 
@@ -198,6 +221,7 @@ export default function VernoPage() {
         body: JSON.stringify({
           mode,
           system: systemPrompt,
+          systemPrompt,
           messages: [...messages, userMsg].map((m) => ({
             role: m.role,
             content: m.content,
@@ -256,16 +280,34 @@ export default function VernoPage() {
         flexDirection: "column",
       }}
     >
+      <style>{`
+        .verno-bubble-assistant {
+          max-width: 82%;
+        }
+        .verno-bubble-user {
+          max-width: 82%;
+        }
+        @media (max-width: 640px) {
+          .verno-bubble-assistant {
+            max-width: 100%;
+            width: 100%;
+          }
+          .verno-bubble-user {
+            max-width: 90%;
+          }
+        }
+      `}</style>
+
       {/* Header minimale */}
       <header
         style={{
           position: "sticky",
           top: 0,
           zIndex: 20,
-          backgroundColor: "rgba(250, 249, 246, 0.9)",
+          backgroundColor: "rgba(250, 249, 246, 0.92)",
           backdropFilter: "blur(10px)",
           borderBottom: "1px solid #e7e3d8",
-          padding: "12px 18px",
+          padding: "12px 16px",
         }}
       >
         <div
@@ -275,7 +317,7 @@ export default function VernoPage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 12,
+            gap: 10,
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -297,33 +339,55 @@ export default function VernoPage() {
             </div>
           </div>
 
-          <button
-            onClick={() => setVaultOpen(true)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "7px 13px",
-              borderRadius: 999,
-              border: "1px solid #e7e3d8",
-              backgroundColor: "#ffffff",
-              color: "#18181b",
-              fontSize: 13,
-              fontWeight: 500,
-              cursor: "pointer",
-            }}
-          >
-            <span
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {messages.length > 0 && (
+              <button
+                onClick={startNewAtelier}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  padding: "7px 11px",
+                  borderRadius: 999,
+                  border: "1px solid #e7e3d8",
+                  backgroundColor: "transparent",
+                  color: "#52525b",
+                  fontSize: 12,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                }}
+              >
+                Nuovo Atelier
+              </button>
+            )}
+
+            <button
+              onClick={() => setVaultOpen(true)}
               style={{
-                width: 7,
-                height: 7,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "7px 13px",
                 borderRadius: 999,
-                backgroundColor: "#b0893e",
-                display: "inline-block",
+                border: "1px solid #e7e3d8",
+                backgroundColor: "#ffffff",
+                color: "#18181b",
+                fontSize: 13,
+                fontWeight: 500,
+                cursor: "pointer",
               }}
-            />
-            Vault ({activeMemories.length})
-          </button>
+            >
+              <span
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 999,
+                  backgroundColor: "#b0893e",
+                  display: "inline-block",
+                }}
+              />
+              Vault ({activeMemories.length})
+            </button>
+          </div>
         </div>
       </header>
 
@@ -334,7 +398,7 @@ export default function VernoPage() {
           width: "100%",
           maxWidth: 880,
           margin: "0 auto",
-          padding: "20px 18px 130px",
+          padding: "20px 16px 160px",
           display: "flex",
           flexDirection: "column",
         }}
@@ -482,371 +546,4 @@ export default function VernoPage() {
                 }}
               >
                 <div
-                  style={{
-                    maxWidth: "82%",
-                    padding:
-                      m.role === "user" ? "11px 16px" : "14px 18px",
-                    borderRadius: 16,
-                    backgroundColor:
-                      m.role === "user" ? "#18181b" : "#ffffff",
-                    color: m.role === "user" ? "#faf9f6" : "#18181b",
-                    border:
-                      m.role === "user" ? "none" : "1px solid #e7e3d8",
-                    fontSize: 15,
-                    lineHeight: 1.55,
-                    whiteSpace: "pre-wrap",
-                  }}
-                >
-                  {m.content}
-
-                  <div
-                    style={{
-                      marginTop: 8,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 12,
-                      fontSize: 11,
-                      color: m.role === "user" ? "#a1a1aa" : "#71717a",
-                    }}
-                  >
-                    <span>
-                      {m.mode ? `${MODE_CONFIG[m.mode].label} · ` : ""}
-                      {m.timestamp}
-                    </span>
-
-                    {m.role === "assistant" && (
-                      <button
-                        onClick={() =>
-                          addMemory(
-                            `Nota ${m.timestamp}`,
-                            m.content.slice(0, 180)
-                          )
-                        }
-                        style={{
-                          background: "none",
-                          border: "none",
-                          padding: 0,
-                          color: "#b0893e",
-                          fontSize: 11,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                        }}
-                      >
-                        + Salva nel Vault
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))}
-
-            {loading && (
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "10px 14px",
-                  borderRadius: 14,
-                  border: "1px solid #e7e3d8",
-                  backgroundColor: "#ffffff",
-                  fontSize: 13,
-                  color: "#71717a",
-                  width: "fit-content",
-                }}
-              >
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 999,
-                    backgroundColor: "#b0893e",
-                  }}
-                />
-                Verno sta elaborando in modalità {MODE_CONFIG[mode].label}...
-              </div>
-            )}
-            <div ref={bottomRef} />
-          </div>
-        )}
-      </main>
-
-      {/* Composer fisso in basso */}
-      <div
-        style={{
-          position: "fixed",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          padding: "12px 18px 20px",
-          background:
-            "linear-gradient(to top, #faf9f6 70%, rgba(250,249,246,0))",
-        }}
-      >
-        <div
-          style={{
-            maxWidth: 880,
-            margin: "0 auto",
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            backgroundColor: "#ffffff",
-            border: "1px solid #e7e3d8",
-            borderRadius: 999,
-            padding: "6px 6px 6px 16px",
-            boxShadow: "0 4px 20px rgba(24,24,27,0.05)",
-          }}
-        >
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                handleSend();
-              }
-            }}
-            placeholder={`Chiedi a Verno (${MODE_CONFIG[mode].label})...`}
-            style={{
-              flex: 1,
-              border: "none",
-              outline: "none",
-              background: "transparent",
-              fontSize: 15,
-              color: "#18181b",
-            }}
-          />
-          <button
-            onClick={() => handleSend()}
-            disabled={loading || !input.trim()}
-            style={{
-              padding: "9px 18px",
-              borderRadius: 999,
-              border: "none",
-              backgroundColor:
-                loading || !input.trim() ? "#e7e3d8" : "#18181b",
-              color: loading || !input.trim() ? "#71717a" : "#faf9f6",
-              fontSize: 13,
-              fontWeight: 600,
-              cursor:
-                loading || !input.trim() ? "not-allowed" : "pointer",
-            }}
-          >
-            Invia
-          </button>
-        </div>
-      </div>
-
-      {/* Notifica rapida */}
-      {savedNotice && (
-        <div
-          style={{
-            position: "fixed",
-            top: 72,
-            left: "50%",
-            transform: "translateX(-50%)",
-            backgroundColor: "#18181b",
-            color: "#faf9f6",
-            padding: "7px 14px",
-            borderRadius: 999,
-            fontSize: 12,
-            fontWeight: 500,
-            zIndex: 50,
-          }}
-        >
-          {savedNotice}
-        </div>
-      )}
-
-      {/* Drawer Memory Vault */}
-      {vaultOpen && (
-        <div
-          onClick={() => setVaultOpen(false)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            backgroundColor: "rgba(24,24,27,0.3)",
-            zIndex: 40,
-            display: "flex",
-            justifyContent: "flex-end",
-          }}
-        >
-          <aside
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: 380,
-              height: "100%",
-              backgroundColor: "#faf9f6",
-              borderLeft: "1px solid #e7e3d8",
-              padding: 20,
-              display: "flex",
-              flexDirection: "column",
-              gap: 16,
-              overflowY: "auto",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <div>
-                <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>
-                  Memory Vault
-                </h2>
-                <p style={{ fontSize: 12, color: "#71717a", margin: "2px 0 0" }}>
-                  Scegli cosa Verno deve ricordare ora
-                </p>
-              </div>
-              <button
-                onClick={() => setVaultOpen(false)}
-                style={{
-                  border: "1px solid #e7e3d8",
-                  background: "#ffffff",
-                  borderRadius: 999,
-                  padding: "6px 12px",
-                  fontSize: 12,
-                  cursor: "pointer",
-                }}
-              >
-                Chiudi
-              </button>
-            </div>
-
-            {/* Aggiungi memoria */}
-            <div
-              style={{
-                backgroundColor: "#ffffff",
-                border: "1px solid #e7e3d8",
-                borderRadius: 14,
-                padding: 12,
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-              }}
-            >
-              <input
-                value={newMemTitle}
-                onChange={(e) => setNewMemTitle(e.target.value)}
-                placeholder="Titolo (es. Tono di voce)"
-                style={{
-                  border: "1px solid #e7e3d8",
-                  borderRadius: 10,
-                  padding: "8px 10px",
-                  fontSize: 13,
-                  outline: "none",
-                }}
-              />
-              <textarea
-                value={newMemDetail}
-                onChange={(e) => setNewMemDetail(e.target.value)}
-                placeholder="Dettaglio da ricordare..."
-                rows={2}
-                style={{
-                  border: "1px solid #e7e3d8",
-                  borderRadius: 10,
-                  padding: "8px 10px",
-                  fontSize: 13,
-                  outline: "none",
-                  resize: "none",
-                }}
-              />
-              <button
-                onClick={() => {
-                  addMemory(newMemTitle, newMemDetail);
-                  setNewMemTitle("");
-                  setNewMemDetail("");
-                }}
-                style={{
-                  backgroundColor: "#b0893e",
-                  color: "#ffffff",
-                  border: "none",
-                  borderRadius: 10,
-                  padding: "8px 12px",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                Aggiungi memoria
-              </button>
-            </div>
-
-            {/* Lista memorie */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {memories.map((m) => (
-                <div
-                  key={m.id}
-                  style={{
-                    backgroundColor: "#ffffff",
-                    border: m.active
-                      ? "1px solid #b0893e"
-                      : "1px solid #e7e3d8",
-                    borderRadius: 14,
-                    padding: 12,
-                    opacity: m.active ? 1 : 0.65,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <strong style={{ fontSize: 13 }}>{m.title}</strong>
-                    <div style={{ display: "flex", gap: 6 }}>
-                      <button
-                        onClick={() => toggleMemory(m.id)}
-                        style={{
-                          fontSize: 11,
-                          padding: "3px 8px",
-                          borderRadius: 999,
-                          border: "1px solid #e7e3d8",
-                          backgroundColor: m.active ? "#18181b" : "#faf9f6",
-                          color: m.active ? "#faf9f6" : "#18181b",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {m.active ? "Attiva" : "Spenta"}
-                      </button>
-                      <button
-                        onClick={() => removeMemory(m.id)}
-                        style={{
-                          fontSize: 11,
-                          padding: "3px 8px",
-                          borderRadius: 999,
-                          border: "none",
-                          backgroundColor: "transparent",
-                          color: "#71717a",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Elimina
-                      </button>
-                    </div>
-                  </div>
-                  <p
-                    style={{
-                      fontSize: 12,
-                      color: "#52525b",
-                      margin: "6px 0 0",
-                      lineHeight: 1.45,
-                    }}
-                  >
-                    {m.detail}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </aside>
-        </div>
-      )}
-    </div>
-  );
-}
+                  className={
