@@ -1,4 +1,19 @@
-{residenzaOpen && (
+"use client";
+
+import { useState } from "react";
+
+export default function Home() {
+  const [residenzaOpen, setResidenzaOpen] = useState(false);
+  const [memories] = useState<string[]>([]);
+
+  return (
+    <main style={{ padding: 24, fontFamily: "system-ui, sans-serif" }}>
+      <h1>Verno</h1>
+      <button type="button" onClick={() => setResidenzaOpen(true)}>
+        Apri Residenza Verno
+      </button>
+
+      {residenzaOpen && (
         <div
           onClick={() => setResidenzaOpen(false)}
           style={{
@@ -46,6 +61,7 @@
                 </h2>
               </div>
               <button
+                type="button"
                 onClick={() => setResidenzaOpen(false)}
                 style={{
                   border: "1px solid #dfd8ca",
@@ -106,34 +122,6 @@
 
               <div
                 style={{
-                  backgroundColor: "#fffdf9",
-                  border: "1px solid #e6e0d4",
-                  borderRadius: 14,
-                  padding: 12,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                  fontSize: 12,
-                  color: "#4a443d",
-                  lineHeight: 1.5,
-                }}
-              >
-                <div>
-                  <strong>Trial Atelier (Attivo ora):</strong> 3 modalità, chat e Memory
-                  Vault locale (export <code>.md</code>/<code>.json</code>, import con
-                  anteprima, <em>Unisci</em>/<em>Sostituisci</em>) senza costi né checkout
-                  attivo.
-                </div>
-                <div>
-                  <strong>Cosa cambierà con Residenza (In arrivo):</strong> eventuali quote,
-                  regole di rinnovo/recesso o continuità verranno dichiarate prima. Il
-                  Trial non si converte in automatico in un addebito e il Vault resta
-                  sempre esportabile.
-                </div>
-              </div>
-
-              <div
-                style={{
                   backgroundColor: "#f3efe6",
                   border: "1px solid #e2dbd0",
                   borderRadius: 14,
@@ -144,27 +132,10 @@
                 <strong>Sovranità dei dati:</strong> nessun checkout attivo. Hai{" "}
                 {memories.length} voci salvate e sempre esportabili.
               </div>
-
-              <div
-                style={{
-                  backgroundColor: "#faf8f4",
-                  border: "1px dashed #dfd8ca",
-                  borderRadius: 14,
-                  padding: 12,
-                  fontSize: 12,
-                  color: "#665f56",
-                  lineHeight: 1.5,
-                }}
-              >
-                <strong style={{ color: "#2c2823" }}>
-                  Strumenti &amp; formati (roadmap):
-                </strong>{" "}
-                non ancora attivi nel core. <em>PDF → JPG</em> è il prossimo modulo
-                testabile nel browser; scansione documenti, <em>AutoCAD</em> (
-                <code>.dwg</code>/<code>.dxf</code>) e <em>Photoshop</em> (
-                <code>.psd</code>) richiedono strumenti o pipeline dedicate.
-              </div>
             </div>
           </div>
         </div>
       )}
+    </main>
+  );
+}
