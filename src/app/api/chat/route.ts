@@ -17,7 +17,13 @@ function cleanReply(text: string): string {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { messages, model, systemPrompt } = body;
+    const { messages, model, systemPrompt, system } = body;
+    const effectiveSystem =
+      typeof systemPrompt === "string" && systemPrompt.trim()
+        ? systemPrompt
+        : typeof system === "string" && system.trim()
+        ? system
+        : "";
 
     const apiKey = process.env.OPENROUTER_API_KEY;
     if (!apiKey) {
@@ -28,7 +34,7 @@ export async function POST(req: NextRequest) {
     }
 
     const formattedMessages = [
-      ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
+      ...(effectiveSystem ? [{ role: "system", content: effectiveSystem }] : []),
       ...(Array.isArray(messages) ? messages : []),
     ];
 
@@ -37,7 +43,7 @@ export async function POST(req: NextRequest) {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "HTTP-Referer": req.headers.get("origin") || "https://verno.vercel.app",
+        "HTTP-Referer": req.headers.get("origin") || "https://verno-kappa.vercel.app",
         "X-Title": "Verno",
       },
       body: JSON.stringify({
