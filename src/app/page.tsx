@@ -84,7 +84,7 @@ function VernoMark({ size = 36 }: { size?: number }) {
         justifyContent: "center",
         borderRadius: 999,
         backgroundColor: "#faf9f6",
-        border: "1px solid #e7e3d8",
+        border: "1px solid #e5dfd2",
         flexShrink: 0,
       }}
     >
@@ -108,7 +108,7 @@ function VernoMark({ size = 36 }: { size?: number }) {
           stroke="#b0893e"
           strokeWidth="2.2"
         />
-        <circle cx="12" cy="7.6" r="1.65" fill="#18181b" />
+        <circle cx="12" cy="7.6" r="1.65" fill="#464039" />
       </svg>
     </span>
   );
@@ -186,11 +186,11 @@ export default function VernoPage() {
     setMemories((prev) => prev.filter((m) => m.id !== id));
   }
 
-  function startNewAtelier() {
+  function startNewChat() {
     if (loading) return;
     setMessages([]);
     setInput("");
-    showNotice("Nuovo Atelier avviato");
+    showNotice("Nuova chat avviata");
   }
 
   async function copyMessage(id: string, content: string) {
@@ -328,8 +328,8 @@ export default function VernoPage() {
     <div
       style={{
         minHeight: "100dvh",
-        backgroundColor: "#faf9f6",
-        color: "#18181b",
+        backgroundColor: "#faf8f4",
+        color: "#2c2823",
         fontFamily:
           '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         display: "flex",
@@ -354,15 +354,15 @@ export default function VernoPage() {
         }
       `}</style>
 
-      {/* Header minimale */}
+      {/* Header editoriale caldo */}
       <header
         style={{
           position: "sticky",
           top: 0,
           zIndex: 20,
-          backgroundColor: "rgba(250, 249, 246, 0.92)",
+          backgroundColor: "rgba(250, 248, 244, 0.94)",
           backdropFilter: "blur(10px)",
-          borderBottom: "1px solid #e7e3d8",
+          borderBottom: "1px solid #e6e0d4",
           padding: "12px 16px",
         }}
       >
@@ -373,46 +373,56 @@ export default function VernoPage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 10,
+            gap: 8,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
             <VernoMark size={34} />
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div
                 style={{
                   fontWeight: 600,
                   fontSize: 16,
                   letterSpacing: "-0.02em",
                   lineHeight: 1.1,
+                  color: "#2c2823",
                 }}
               >
                 Verno
               </div>
-              <div style={{ fontSize: 11, color: "#71717a" }}>
-                {MODE_CONFIG[mode].label} · {activeMemories.length} memorie attive
+              <div
+                style={{
+                  fontSize: 11,
+                  color: "#7a7267",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {MODE_CONFIG[mode].label} · {activeMemories.length} memorie
               </div>
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
             {messages.length > 0 && (
               <button
-                onClick={startNewAtelier}
+                onClick={startNewChat}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
+                  whiteSpace: "nowrap",
                   padding: "7px 11px",
                   borderRadius: 999,
-                  border: "1px solid #e7e3d8",
-                  backgroundColor: "transparent",
-                  color: "#52525b",
+                  border: "1px solid #dfd8ca",
+                  backgroundColor: "#f3efe6",
+                  color: "#4a443d",
                   fontSize: 12,
                   fontWeight: 500,
                   cursor: "pointer",
                 }}
               >
-                Nuovo Atelier
+                Nuova chat
               </button>
             )}
 
@@ -421,13 +431,14 @@ export default function VernoPage() {
               style={{
                 display: "inline-flex",
                 alignItems: "center",
+                whiteSpace: "nowrap",
                 gap: 6,
-                padding: "7px 13px",
+                padding: "7px 12px",
                 borderRadius: 999,
-                border: "1px solid #e7e3d8",
-                backgroundColor: "#ffffff",
-                color: "#18181b",
-                fontSize: 13,
+                border: "1px solid #dfd8ca",
+                backgroundColor: "#fffdf9",
+                color: "#2c2823",
+                fontSize: 12,
                 fontWeight: 500,
                 cursor: "pointer",
               }}
@@ -482,10 +493,10 @@ export default function VernoPage() {
                   fontWeight: 500,
                   cursor: "pointer",
                   border: active
-                    ? "1px solid #18181b"
-                    : "1px solid #e7e3d8",
-                  backgroundColor: active ? "#18181b" : "transparent",
-                  color: active ? "#faf9f6" : "#52525b",
+                    ? "1px solid #9a7736"
+                    : "1px solid #e2dbd0",
+                  backgroundColor: active ? "#9a7736" : "#fffdf9",
+                  color: active ? "#fffdf9" : "#665f56",
                   transition: "all 0.15s ease",
                 }}
               >
@@ -515,7 +526,7 @@ export default function VernoPage() {
                 fontSize: 28,
                 fontWeight: 600,
                 letterSpacing: "-0.03em",
-                color: "#18181b",
+                color: "#2c2823",
               }}
             >
               Pensa con calma. Costruisci meglio.
@@ -524,7 +535,7 @@ export default function VernoPage() {
               style={{
                 marginTop: 8,
                 fontSize: 15,
-                color: "#71717a",
+                color: "#7a7267",
                 maxWidth: 440,
                 lineHeight: 1.5,
               }}
@@ -567,9 +578,9 @@ export default function VernoPage() {
                     textAlign: "left",
                     padding: "14px 16px",
                     borderRadius: 14,
-                    border: "1px solid #e7e3d8",
-                    backgroundColor: "#ffffff",
-                    color: "#18181b",
+                    border: "1px solid #e6e0d4",
+                    backgroundColor: "#fffdf9",
+                    color: "#2c2823",
                     cursor: "pointer",
                   }}
                 >
@@ -578,12 +589,12 @@ export default function VernoPage() {
                       fontSize: 13,
                       fontWeight: 600,
                       marginBottom: 4,
-                      color: "#18181b",
+                      color: "#2c2823",
                     }}
                   >
                     {card.title}
                   </div>
-                  <div style={{ fontSize: 12, color: "#71717a", lineHeight: 1.4 }}>
+                  <div style={{ fontSize: 12, color: "#7a7267", lineHeight: 1.4 }}>
                     {card.prompt}
                   </div>
                 </button>
@@ -609,16 +620,22 @@ export default function VernoPage() {
                   }
                   style={{
                     padding:
-                      m.role === "user" ? "11px 16px" : "15px 18px",
+                      m.role === "user" ? "12px 16px" : "16px 19px",
                     borderRadius: 16,
                     backgroundColor:
-                      m.role === "user" ? "#18181b" : "#ffffff",
-                    color: m.role === "user" ? "#faf9f6" : "#18181b",
+                      m.role === "user" ? "#4b453e" : "#fffdf9",
+                    color: m.role === "user" ? "#faf8f4" : "#2c2823",
                     border:
-                      m.role === "user" ? "none" : "1px solid #e7e3d8",
+                      m.role === "user"
+                        ? "1px solid #4b453e"
+                        : "1px solid #e6e0d4",
                     fontSize: 15,
-                    lineHeight: 1.58,
+                    lineHeight: 1.62,
                     whiteSpace: "pre-wrap",
+                    boxShadow:
+                      m.role === "assistant"
+                        ? "0 2px 10px rgba(75, 69, 62, 0.04)"
+                        : "none",
                   }}
                 >
                   {m.content || (loading && m.role === "assistant" ? "..." : "")}
@@ -632,7 +649,7 @@ export default function VernoPage() {
                       gap: 12,
                       flexWrap: "wrap",
                       fontSize: 11,
-                      color: m.role === "user" ? "#a1a1aa" : "#71717a",
+                      color: m.role === "user" ? "#dcd4c8" : "#877f73",
                     }}
                   >
                     <span>
@@ -648,7 +665,7 @@ export default function VernoPage() {
                             background: "none",
                             border: "none",
                             padding: 0,
-                            color: "#52525b",
+                            color: "#665f56",
                             fontSize: 11,
                             fontWeight: 500,
                             cursor: "pointer",
@@ -668,7 +685,7 @@ export default function VernoPage() {
                             background: "none",
                             border: "none",
                             padding: 0,
-                            color: "#b0893e",
+                            color: "#9a7736",
                             fontSize: 11,
                             fontWeight: 600,
                             cursor: "pointer",
@@ -691,10 +708,10 @@ export default function VernoPage() {
                   gap: 8,
                   padding: "10px 14px",
                   borderRadius: 14,
-                  border: "1px solid #e7e3d8",
-                  backgroundColor: "#ffffff",
+                  border: "1px solid #e6e0d4",
+                  backgroundColor: "#fffdf9",
                   fontSize: 13,
-                  color: "#71717a",
+                  color: "#7a7267",
                   width: "fit-content",
                 }}
               >
@@ -723,7 +740,7 @@ export default function VernoPage() {
           right: 0,
           padding: "12px 16px 20px",
           background:
-            "linear-gradient(to top, #faf9f6 72%, rgba(250,249,246,0))",
+            "linear-gradient(to top, #faf8f4 72%, rgba(250,248,244,0))",
         }}
       >
         <div
@@ -733,11 +750,11 @@ export default function VernoPage() {
             display: "flex",
             alignItems: "center",
             gap: 8,
-            backgroundColor: "#ffffff",
-            border: "1px solid #e7e3d8",
+            backgroundColor: "#fffdf9",
+            border: "1px solid #dfd8ca",
             borderRadius: 999,
             padding: "6px 6px 6px 16px",
-            boxShadow: "0 4px 20px rgba(24,24,27,0.05)",
+            boxShadow: "0 4px 20px rgba(75,69,62,0.06)",
           }}
         >
           <input
@@ -756,7 +773,7 @@ export default function VernoPage() {
               outline: "none",
               background: "transparent",
               fontSize: 15,
-              color: "#18181b",
+              color: "#2c2823",
             }}
           />
           <button
@@ -767,8 +784,8 @@ export default function VernoPage() {
               borderRadius: 999,
               border: "none",
               backgroundColor:
-                loading || !input.trim() ? "#e7e3d8" : "#18181b",
-              color: loading || !input.trim() ? "#71717a" : "#faf9f6",
+                loading || !input.trim() ? "#e7e1d5" : "#9a7736",
+              color: loading || !input.trim() ? "#8c8478" : "#fffdf9",
               fontSize: 13,
               fontWeight: 600,
               cursor:
@@ -788,8 +805,8 @@ export default function VernoPage() {
             top: 72,
             left: "50%",
             transform: "translateX(-50%)",
-            backgroundColor: "#18181b",
-            color: "#faf9f6",
+            backgroundColor: "#4b453e",
+            color: "#faf8f4",
             padding: "7px 14px",
             borderRadius: 999,
             fontSize: 12,
@@ -808,7 +825,7 @@ export default function VernoPage() {
           style={{
             position: "fixed",
             inset: 0,
-            backgroundColor: "rgba(24,24,27,0.3)",
+            backgroundColor: "rgba(44,40,35,0.28)",
             zIndex: 40,
             display: "flex",
             justifyContent: "flex-end",
@@ -820,8 +837,8 @@ export default function VernoPage() {
               width: "100%",
               maxWidth: 380,
               height: "100%",
-              backgroundColor: "#faf9f6",
-              borderLeft: "1px solid #e7e3d8",
+              backgroundColor: "#faf8f4",
+              borderLeft: "1px solid #e6e0d4",
               padding: 20,
               display: "flex",
               flexDirection: "column",
@@ -837,18 +854,19 @@ export default function VernoPage() {
               }}
             >
               <div>
-                <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>
+                <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0, color: "#2c2823" }}>
                   Memory Vault
                 </h2>
-                <p style={{ fontSize: 12, color: "#71717a", margin: "2px 0 0" }}>
+                <p style={{ fontSize: 12, color: "#7a7267", margin: "2px 0 0" }}>
                   Scegli cosa Verno deve ricordare ora
                 </p>
               </div>
               <button
                 onClick={() => setVaultOpen(false)}
                 style={{
-                  border: "1px solid #e7e3d8",
-                  background: "#ffffff",
+                  border: "1px solid #dfd8ca",
+                  background: "#fffdf9",
+                  color: "#2c2823",
                   borderRadius: 999,
                   padding: "6px 12px",
                   fontSize: 12,
@@ -862,8 +880,8 @@ export default function VernoPage() {
             {/* Aggiungi memoria */}
             <div
               style={{
-                backgroundColor: "#ffffff",
-                border: "1px solid #e7e3d8",
+                backgroundColor: "#fffdf9",
+                border: "1px solid #e6e0d4",
                 borderRadius: 14,
                 padding: 12,
                 display: "flex",
@@ -876,11 +894,13 @@ export default function VernoPage() {
                 onChange={(e) => setNewMemTitle(e.target.value)}
                 placeholder="Titolo (es. Tono di voce)"
                 style={{
-                  border: "1px solid #e7e3d8",
+                  border: "1px solid #e2dbd0",
                   borderRadius: 10,
                   padding: "8px 10px",
                   fontSize: 13,
                   outline: "none",
+                  backgroundColor: "#faf8f4",
+                  color: "#2c2823",
                 }}
               />
               <textarea
@@ -889,12 +909,14 @@ export default function VernoPage() {
                 placeholder="Dettaglio da ricordare..."
                 rows={2}
                 style={{
-                  border: "1px solid #e7e3d8",
+                  border: "1px solid #e2dbd0",
                   borderRadius: 10,
                   padding: "8px 10px",
                   fontSize: 13,
                   outline: "none",
                   resize: "none",
+                  backgroundColor: "#faf8f4",
+                  color: "#2c2823",
                 }}
               />
               <button
@@ -904,8 +926,8 @@ export default function VernoPage() {
                   setNewMemDetail("");
                 }}
                 style={{
-                  backgroundColor: "#b0893e",
-                  color: "#ffffff",
+                  backgroundColor: "#9a7736",
+                  color: "#fffdf9",
                   border: "none",
                   borderRadius: 10,
                   padding: "8px 12px",
@@ -924,10 +946,10 @@ export default function VernoPage() {
                 <div
                   key={m.id}
                   style={{
-                    backgroundColor: "#ffffff",
+                    backgroundColor: "#fffdf9",
                     border: m.active
                       ? "1px solid #b0893e"
-                      : "1px solid #e7e3d8",
+                      : "1px solid #e6e0d4",
                     borderRadius: 14,
                     padding: 12,
                     opacity: m.active ? 1 : 0.65,
@@ -941,7 +963,7 @@ export default function VernoPage() {
                       gap: 8,
                     }}
                   >
-                    <strong style={{ fontSize: 13 }}>{m.title}</strong>
+                    <strong style={{ fontSize: 13, color: "#2c2823" }}>{m.title}</strong>
                     <div style={{ display: "flex", gap: 6 }}>
                       <button
                         onClick={() => toggleMemory(m.id)}
@@ -949,9 +971,9 @@ export default function VernoPage() {
                           fontSize: 11,
                           padding: "3px 8px",
                           borderRadius: 999,
-                          border: "1px solid #e7e3d8",
-                          backgroundColor: m.active ? "#18181b" : "#faf9f6",
-                          color: m.active ? "#faf9f6" : "#18181b",
+                          border: "1px solid #dfd8ca",
+                          backgroundColor: m.active ? "#9a7736" : "#f3efe6",
+                          color: m.active ? "#fffdf9" : "#4a443d",
                           cursor: "pointer",
                         }}
                       >
@@ -965,7 +987,7 @@ export default function VernoPage() {
                           borderRadius: 999,
                           border: "none",
                           backgroundColor: "transparent",
-                          color: "#71717a",
+                          color: "#7a7267",
                           cursor: "pointer",
                         }}
                       >
@@ -976,7 +998,7 @@ export default function VernoPage() {
                   <p
                     style={{
                       fontSize: 12,
-                      color: "#52525b",
+                      color: "#665f56",
                       margin: "6px 0 0",
                       lineHeight: 1.45,
                     }}
