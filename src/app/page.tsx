@@ -207,6 +207,7 @@ export default function VernoPage() {
   const [mode, setMode] = useState<Mode>("chiaro");
   const [loading, setLoading] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [residenzaOpen, setResidenzaOpen] = useState(false);
   const [memories, setMemories] = useState<MemoryItem[]>(DEFAULT_MEMORIES);
   const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
@@ -289,11 +290,7 @@ export default function VernoPage() {
           showNotice("JSON non valido o senza memorie");
           return;
         }
-
-        setPendingImport({
-          fileName: file.name,
-          items: imported,
-        });
+        setPendingImport({ fileName: file.name, items: imported });
       } catch {
         setPendingImport(null);
         showNotice("Impossibile leggere il file .json");
@@ -374,11 +371,7 @@ export default function VernoPage() {
   function exportVaultJson() {
     const dateStamp = new Date().toISOString().slice(0, 10);
     const payload = JSON.stringify(
-      {
-        app: "Verno",
-        exportedAt: new Date().toISOString(),
-        memories,
-      },
+      { app: "Verno", exportedAt: new Date().toISOString(), memories },
       null,
       2
     );
@@ -478,30 +471,21 @@ export default function VernoPage() {
         }),
       });
 
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       const contentType = res.headers.get("content-type") || "";
       if (contentType.includes("application/json")) {
         const data = await res.json();
         const reply = cleanOutput(
-          data.reply ||
-            data.message ||
-            data.content ||
-            data.text ||
-            "Risposta ricevuta, ma il formato del server non contiene testo."
+          data.reply || data.message || data.content || data.text || ""
         );
-
         setMessages((prev) =>
           prev.map((m) => (m.id === assistantId ? { ...m, content: reply } : m))
         );
         return;
       }
 
-      if (!res.body) {
-        throw new Error("Stream non disponibile");
-      }
+      if (!res.body) throw new Error("Stream non disponibile");
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -511,44 +495,35 @@ export default function VernoPage() {
         const { done, value } = await reader.read();
         if (done) break;
         accumulated += decoder.decode(value, { stream: true });
-        const liveText = cleanOutput(accumulated);
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === assistantId ? { ...m, content: liveText } : m
+            m.id === assistantId ? { ...m, content: cleanOutput(accumulated) } : m
           )
         );
       }
 
-      const finalText = cleanOutput(accumulated);
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId
-            ? {
-                ...m,
-                content: finalText || "Nessun testo ricevuto dallo stream.",
-              }
+            ? { ...m, content: cleanOutput(accumulated) || "Nessun testo." }
             : m
         )
       );
     } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        return;
-      }
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId
             ? {
                 ...m,
                 content:
-                  "Non riesco ancora a contattare `/api/chat`. Controlla che la route API e le variabili di ambiente siano configurate su Vercel.",
+                  "Non riesco a contattare `/api/chat`. Controlla configurazione e variabili su Vercel.",
               }
             : m
         )
       );
     } finally {
-      if (abortRef.current === controller) {
-        abortRef.current = null;
-      }
+      if (abortRef.current === controller) abortRef.current = null;
       setLoading(false);
     }
   }
@@ -565,48 +540,6 @@ export default function VernoPage() {
         flexDirection: "column",
       }}
     >
-      <style>{`
-        .verno-bubble-assistant {
-          max-width: 82%;
-        }
-        .verno-bubble-user {
-          max-width: 82%;
-        }
-        .verno-starter-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-          gap: 10px;
-          width: 100%;
-          max-width: 680px;
-          margin-top: 20px;
-        }
-        .verno-card-desc {
-          font-size: 12px;
-          color: #7a7267;
-          line-height: 1.38;
-        }
-        @media (max-width: 640px) {
-          .verno-bubble-assistant {
-            max-width: 100%;
-            width: 100%;
-          }
-          .verno-bubble-user {
-            max-width: 90%;
-          }
-          .verno-starter-grid {
-            grid-template-columns: 1fr;
-            gap: 8px;
-            margin-top: 16px;
-          }
-          .verno-card-desc {
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-          }
-        }
-      `}</style>
-
       <header
         style={{
           position: "sticky",
@@ -631,26 +564,10 @@ export default function VernoPage() {
           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
             <VernoMark size={34} />
             <div style={{ minWidth: 0 }}>
-              <div
-                style={{
-                  fontWeight: 600,
-                  fontSize: 16,
-                  letterSpacing: "-0.02em",
-                  lineHeight: 1.1,
-                  color: "#2c2823",
-                }}
-              >
+              <div style={{ fontWeight: 600, fontSize: 16, lineHeight: 1.1 }}>
                 Verno
               </div>
-              <div
-                style={{
-                  fontSize: 11,
-                  color: "#7a7267",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
+              <div style={{ fontSize: 11, color: "#7a7267" }}>
                 {MODE_CONFIG[mode].label} · {activeMemories.length} memorie
               </div>
             </div>
@@ -661,9 +578,6 @@ export default function VernoPage() {
               <button
                 onClick={startNewChat}
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  whiteSpace: "nowrap",
                   padding: "7px 11px",
                   borderRadius: 999,
                   border: "1px solid #dfd8ca",
@@ -677,13 +591,26 @@ export default function VernoPage() {
                 Nuova chat
               </button>
             )}
-
+            <button
+              onClick={() => setResidenzaOpen(true)}
+              style={{
+                padding: "7px 11px",
+                borderRadius: 999,
+                border: "1px solid #dfd8ca",
+                backgroundColor: "#f3efe6",
+                color: "#4a443d",
+                fontSize: 12,
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+            >
+              Residenza
+            </button>
             <button
               onClick={() => setVaultOpen(true)}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                whiteSpace: "nowrap",
                 gap: 6,
                 padding: "7px 12px",
                 borderRadius: 999,
@@ -701,7 +628,6 @@ export default function VernoPage() {
                   height: 7,
                   borderRadius: 999,
                   backgroundColor: "#b0893e",
-                  display: "inline-block",
                 }}
               />
               Vault ({activeMemories.length})
@@ -730,14 +656,7 @@ export default function VernoPage() {
             marginBottom: 22,
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              gap: 6,
-              flexWrap: "wrap",
-            }}
-          >
+          <div style={{ display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" }}>
             {(Object.keys(MODE_CONFIG) as Mode[]).map((k) => {
               const active = mode === k;
               return (
@@ -753,7 +672,6 @@ export default function VernoPage() {
                     border: active ? "1px solid #7f5f24" : "1px solid #e2dbd0",
                     backgroundColor: active ? "#7f5f24" : "#fffdf9",
                     color: active ? "#fffdf9" : "#665f56",
-                    transition: "all 0.15s ease",
                   }}
                 >
                   {MODE_CONFIG[k].label}
@@ -761,9 +679,7 @@ export default function VernoPage() {
               );
             })}
           </div>
-          <div style={{ fontSize: 11, color: "#877f73" }}>
-            {MODE_CONFIG[mode].policy}
-          </div>
+          <div style={{ fontSize: 11, color: "#877f73" }}>{MODE_CONFIG[mode].policy}</div>
         </div>
 
         {messages.length === 0 ? (
@@ -779,75 +695,12 @@ export default function VernoPage() {
             }}
           >
             <VernoMark size={52} />
-            <h1
-              style={{
-                marginTop: 14,
-                fontSize: 26,
-                fontWeight: 600,
-                letterSpacing: "-0.03em",
-                color: "#2c2823",
-              }}
-            >
+            <h1 style={{ marginTop: 14, fontSize: 26, fontWeight: 600 }}>
               Pensa con calma. Costruisci meglio.
             </h1>
-            <p
-              style={{
-                marginTop: 6,
-                fontSize: 14,
-                color: "#7a7267",
-                maxWidth: 440,
-                lineHeight: 1.48,
-              }}
-            >
-              {MODE_CONFIG[mode].hint}. Ogni risposta usa il contesto che tieni
-              acceso nel tuo Memory Vault.
+            <p style={{ marginTop: 6, fontSize: 14, color: "#7a7267", maxWidth: 440 }}>
+              {MODE_CONFIG[mode].hint}. Ogni risposta usa il contesto attivo nel Vault.
             </p>
-
-            <div className="verno-starter-grid">
-              {[
-                {
-                  title: "Rendi unico un progetto",
-                  prompt:
-                    "3 idee originali per differenziare Verno dalle chat standard.",
-                },
-                {
-                  title: "Trasforma caos in piano",
-                  prompt:
-                    "Aiutami a scegliere 2 priorità per questa settimana e un piano.",
-                },
-                {
-                  title: "Scrivi con stile",
-                  prompt:
-                    "Presentazione breve ed elegante di Verno, senza frasi fatte.",
-                },
-              ].map((card) => (
-                <button
-                  key={card.title}
-                  onClick={() => handleSend(card.prompt)}
-                  style={{
-                    textAlign: "left",
-                    padding: "11px 14px",
-                    borderRadius: 13,
-                    border: "1px solid #e6e0d4",
-                    backgroundColor: "#fffdf9",
-                    color: "#2c2823",
-                    cursor: "pointer",
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      marginBottom: 3,
-                      color: "#2c2823",
-                    }}
-                  >
-                    {card.title}
-                  </div>
-                  <div className="verno-card-desc">{card.prompt}</div>
-                </button>
-              ))}
-            </div>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -856,55 +709,34 @@ export default function VernoPage() {
                 key={m.id}
                 style={{
                   display: "flex",
-                  justifyContent:
-                    m.role === "user" ? "flex-end" : "flex-start",
+                  justifyContent: m.role === "user" ? "flex-end" : "flex-start",
                 }}
               >
                 <div
-                  className={
-                    m.role === "user"
-                      ? "verno-bubble-user"
-                      : "verno-bubble-assistant"
-                  }
                   style={{
+                    maxWidth: m.role === "user" ? "88%" : "100%",
                     padding: m.role === "user" ? "12px 16px" : "16px 19px",
                     borderRadius: 16,
                     backgroundColor: m.role === "user" ? "#efe6d5" : "#fffdf9",
-                    color: m.role === "user" ? "#3c352d" : "#2c2823",
-                    border:
-                      m.role === "user"
-                        ? "1px solid #dfd3bc"
-                        : "1px solid #e6e0d4",
+                    border: m.role === "user" ? "1px solid #dfd3bc" : "1px solid #e6e0d4",
                     fontSize: 15,
                     lineHeight: 1.62,
                     whiteSpace: "pre-wrap",
-                    boxShadow:
-                      m.role === "assistant"
-                        ? "0 2px 10px rgba(75, 69, 62, 0.04)"
-                        : "none",
                   }}
                 >
                   {m.content || (loading && m.role === "assistant" ? "..." : "")}
-
                   <div
                     style={{
                       marginTop: 10,
                       display: "flex",
-                      alignItems: "center",
                       justifyContent: "space-between",
-                      gap: 12,
-                      flexWrap: "wrap",
                       fontSize: 11,
-                      color: m.role === "user" ? "#7a7064" : "#877f73",
+                      color: "#7a7267",
                     }}
                   >
-                    <span>
-                      {m.mode ? `${MODE_CONFIG[m.mode].label} · ` : ""}
-                      {m.timestamp}
-                    </span>
-
+                    <span>{m.timestamp}</span>
                     {m.role === "assistant" && m.content && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                      <div style={{ display: "flex", gap: 12 }}>
                         <button
                           onClick={() => copyMessage(m.id, m.content)}
                           style={{
@@ -913,19 +745,14 @@ export default function VernoPage() {
                             padding: 0,
                             color: "#665f56",
                             fontSize: 11,
-                            fontWeight: 500,
                             cursor: "pointer",
                           }}
                         >
                           {copiedId === m.id ? "Copiato" : "Copia"}
                         </button>
-
                         <button
                           onClick={() =>
-                            addMemory(
-                              `Nota ${m.timestamp}`,
-                              m.content.slice(0, 180)
-                            )
+                            addMemory(`Nota ${m.timestamp}`, m.content.slice(0, 180))
                           }
                           style={{
                             background: "none",
@@ -945,33 +772,6 @@ export default function VernoPage() {
                 </div>
               </div>
             ))}
-
-            {loading && (
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "10px 14px",
-                  borderRadius: 14,
-                  border: "1px solid #e6e0d4",
-                  backgroundColor: "#fffdf9",
-                  fontSize: 13,
-                  color: "#7a7267",
-                  width: "fit-content",
-                }}
-              >
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 999,
-                    backgroundColor: "#b0893e",
-                  }}
-                />
-                Verno sta elaborando in modalità {MODE_CONFIG[mode].label}...
-              </div>
-            )}
             <div ref={bottomRef} />
           </div>
         )}
@@ -984,8 +784,7 @@ export default function VernoPage() {
           left: 0,
           right: 0,
           padding: "12px 16px 20px",
-          background:
-            "linear-gradient(to top, #faf8f4 72%, rgba(250,248,244,0))",
+          background: "linear-gradient(to top, #faf8f4 72%, rgba(250,248,244,0))",
         }}
       >
         <div
@@ -999,7 +798,6 @@ export default function VernoPage() {
             border: "1px solid #dfd8ca",
             borderRadius: 999,
             padding: "6px 6px 6px 16px",
-            boxShadow: "0 4px 20px rgba(75,69,62,0.06)",
           }}
         >
           <input
@@ -1029,7 +827,6 @@ export default function VernoPage() {
                 borderRadius: 999,
                 border: "1px solid #dfd8ca",
                 backgroundColor: "#f3efe6",
-                color: "#4a443d",
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: "pointer",
@@ -1050,7 +847,6 @@ export default function VernoPage() {
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: hasInput ? "pointer" : "not-allowed",
-                transition: "background-color 0.15s ease",
               }}
             >
               Invia
@@ -1071,11 +867,86 @@ export default function VernoPage() {
             padding: "7px 14px",
             borderRadius: 999,
             fontSize: 12,
-            fontWeight: 500,
-            zIndex: 50,
+            zIndex: 60,
           }}
         >
           {savedNotice}
+        </div>
+      )}
+
+      {residenzaOpen && (
+        <div
+          onClick={() => setResidenzaOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(44,40,35,0.34)",
+            zIndex: 50,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 460,
+              backgroundColor: "#faf8f4",
+              border: "1px solid #e2dbd0",
+              borderRadius: 20,
+              padding: 22,
+              display: "flex",
+              flexDirection: "column",
+              gap: 14,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 600, color: "#7f5f24" }}>
+                  ANTEPRIMA INFORMATIVA
+                </div>
+                <h2 style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 600 }}>
+                  Residenza Verno
+                </h2>
+              </div>
+              <button
+                onClick={() => setResidenzaOpen(false)}
+                style={{
+                  border: "1px solid #dfd8ca",
+                  backgroundColor: "#fffdf9",
+                  borderRadius: 999,
+                  padding: "6px 12px",
+                  fontSize: 12,
+                  cursor: "pointer",
+                }}
+              >
+                Chiudi
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div style={{ backgroundColor: "#fffdf9", border: "1px solid #e6e0d4", borderRadius: 14, padding: 14 }}>
+                <div style={{ fontSize: 12, fontWeight: 600 }}>Trial Atelier</div>
+                <div style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>Attivo</div>
+                <p style={{ margin: "8px 0 0", fontSize: 12, color: "#665f56" }}>
+                  3 modalità, Vault locale, export .md/.json e anteprima import.
+                </p>
+              </div>
+              <div style={{ backgroundColor: "#fffdf9", border: "1px solid #b0893e", borderRadius: 14, padding: 14 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#7f5f24" }}>Residenza</div>
+                <div style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>In arrivo</div>
+                <p style={{ margin: "8px 0 0", fontSize: 12, color: "#665f56" }}>
+                  Continuità d'uso e supporto dedicato senza lock-in.
+                </p>
+              </div>
+            </div>
+
+            <div style={{ backgroundColor: "#f3efe6", border: "1px solid #e2dbd0", borderRadius: 14, padding: 12, fontSize: 12 }}>
+              <strong>Sovranità dei dati:</strong> nessun checkout attivo. Hai {memories.length} voci salvate e sempre esportabili.
+            </div>
+          </div>
         </div>
       )}
 
@@ -1106,17 +977,9 @@ export default function VernoPage() {
               overflowY: "auto",
             }}
           >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
-                <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0, color: "#2c2823" }}>
-                  Memory Vault
-                </h2>
+                <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>Memory Vault</h2>
                 <p style={{ fontSize: 12, color: "#7a7267", margin: "2px 0 0" }}>
                   Scegli cosa Verno deve ricordare ora
                 </p>
@@ -1126,7 +989,6 @@ export default function VernoPage() {
                 style={{
                   border: "1px solid #dfd8ca",
                   background: "#fffdf9",
-                  color: "#2c2823",
                   borderRadius: 999,
                   padding: "6px 12px",
                   fontSize: 12,
@@ -1148,70 +1010,27 @@ export default function VernoPage() {
                 gap: 8,
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
-                <span style={{ fontSize: 12, fontWeight: 600, color: "#2c2823" }}>
-                  Porta via il Caveau
-                </span>
-                <span style={{ fontSize: 11, color: "#7a7267" }}>
-                  {memories.length} {memories.length === 1 ? "voce" : "voci"}
-                </span>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <strong style={{ fontSize: 12 }}>Porta via il Caveau</strong>
+                <span style={{ fontSize: 11, color: "#7a7267" }}>{memories.length} voci</span>
               </div>
 
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: 6 }}>
                 <button
                   onClick={exportVaultMarkdown}
-                  disabled={memories.length === 0}
-                  style={{
-                    flex: 1,
-                    minWidth: 110,
-                    border: "1px solid #dfd8ca",
-                    backgroundColor: "#fffdf9",
-                    color: "#2c2823",
-                    borderRadius: 10,
-                    padding: "7px 10px",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: memories.length === 0 ? "not-allowed" : "pointer",
-                  }}
+                  style={{ flex: 1, border: "1px solid #dfd8ca", backgroundColor: "#fffdf9", borderRadius: 10, padding: "7px 10px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
                 >
                   Scarica .md
                 </button>
                 <button
                   onClick={exportVaultJson}
-                  disabled={memories.length === 0}
-                  style={{
-                    flex: 1,
-                    minWidth: 110,
-                    border: "1px solid #dfd8ca",
-                    backgroundColor: "#fffdf9",
-                    color: "#2c2823",
-                    borderRadius: 10,
-                    padding: "7px 10px",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: memories.length === 0 ? "not-allowed" : "pointer",
-                  }}
+                  style={{ flex: 1, border: "1px solid #dfd8ca", backgroundColor: "#fffdf9", borderRadius: 10, padding: "7px 10px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
                 >
                   Scarica .json
                 </button>
               </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 6,
-                  paddingTop: 2,
-                  flexWrap: "wrap",
-                }}
-              >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1221,36 +1040,22 @@ export default function VernoPage() {
                 />
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  style={{
-                    border: "1px solid #dfd8ca",
-                    backgroundColor: "#fffdf9",
-                    color: "#2c2823",
-                    borderRadius: 10,
-                    padding: "6px 10px",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
+                  style={{ border: "1px solid #dfd8ca", backgroundColor: "#fffdf9", borderRadius: 10, padding: "6px 10px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
                 >
                   Importa .json
                 </button>
-
                 <div style={{ display: "flex", gap: 4 }}>
                   {(["merge", "replace"] as const).map((m) => (
                     <button
                       key={m}
                       onClick={() => setImportMode(m)}
                       style={{
-                        border:
-                          importMode === m
-                            ? "1px solid #7f5f24"
-                            : "1px solid #dfd8ca",
+                        border: importMode === m ? "1px solid #7f5f24" : "1px solid #dfd8ca",
                         backgroundColor: importMode === m ? "#7f5f24" : "#fffdf9",
                         color: importMode === m ? "#fffdf9" : "#665f56",
                         borderRadius: 999,
                         padding: "4px 9px",
                         fontSize: 11,
-                        fontWeight: 500,
                         cursor: "pointer",
                       }}
                     >
@@ -1261,116 +1066,115 @@ export default function VernoPage() {
               </div>
 
               {pendingImport && (
-                <div
-                  style={{
-                    backgroundColor: "#fffdf9",
-                    border: "1px solid #b0893e",
-                    borderRadius: 12,
-                    padding: 10,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <strong
-                      style={{
-                        fontSize: 12,
-                        color: "#2c2823",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {pendingImport.fileName}
-                    </strong>
+                <div style={{ backgroundColor: "#fffdf9", border: "1px solid #b0893e", borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <strong style={{ fontSize: 12 }}>{pendingImport.fileName}</strong>
                     <span style={{ fontSize: 11, color: "#7f5f24", fontWeight: 600 }}>
                       {pendingImport.items.length} voci
                     </span>
                   </div>
-
                   <div style={{ fontSize: 11, color: "#665f56" }}>
-                    In Unisci: {pendingNewCount}{" "}
-                    {pendingNewCount === 1 ? "nuova voce" : "nuove voci"} · In
-                    Sostituisci: {pendingImport.items.length} totali
+                    In Unisci: {pendingNewCount} nuove · In Sostituisci: {pendingImport.items.length} totali
                   </div>
-
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    {pendingImport.items.slice(0, 3).map((item) => (
-                      <div
-                        key={item.id}
-                        style={{
-                          fontSize: 11,
-                          color: "#2c2823",
-                          backgroundColor: "#faf8f4",
-                          borderRadius: 8,
-                          padding: "5px 8px",
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
-                      >
-                        {item.title}
-                      </div>
-                    ))}
-                    {pendingImport.items.length > 3 && (
-                      <div style={{ fontSize: 10, color: "#7a7267" }}>
-                        +{pendingImport.items.length - 3} altre voci
-                      </div>
-                    )}
-                  </div>
-
+                  {pendingImport.items.slice(0, 3).map((item) => (
+                    <div key={item.id} style={{ fontSize: 11, backgroundColor: "#faf8f4", borderRadius: 8, padding: "5px 8px" }}>
+                      {item.title}
+                    </div>
+                  ))}
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    <button
-                      onClick={() => applyPendingImport("merge")}
-                      style={{
-                        flex: 1,
-                        border: "1px solid #7f5f24",
-                        backgroundColor: importMode === "merge" ? "#7f5f24" : "#fffdf9",
-                        color: importMode === "merge" ? "#fffdf9" : "#7f5f24",
-                        borderRadius: 9,
-                        padding: "6px 8px",
-                        fontSize: 11,
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
-                    >
+                    <button onClick={() => applyPendingImport("merge")} style={{ flex: 1, border: "1px solid #7f5f24", backgroundColor: "#7f5f24", color: "#fffdf9", borderRadius: 9, padding: "6px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>
                       Conferma Unisci
                     </button>
-                    <button
-                      onClick={() => applyPendingImport("replace")}
-                      style={{
-                        flex: 1,
-                        border: "1px solid #7f5f24",
-                        backgroundColor:
-                          importMode === "replace" ? "#7f5f24" : "#fffdf9",
-                        color: importMode === "replace" ? "#fffdf9" : "#7f5f24",
-                        borderRadius: 9,
-                        padding: "6px 8px",
-                        fontSize: 11,
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
-                    >
+                    <button onClick={() => applyPendingImport("replace")} style={{ flex: 1, border: "1px solid #7f5f24", backgroundColor: "#fffdf9", color: "#7f5f24", borderRadius: 9, padding: "6px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>
                       Conferma Sostituisci
                     </button>
-                    <button
-                      onClick={() => setPendingImport(null)}
-                      style={{
-                        border: "1px solid #dfd8ca",
-                        backgroundColor: "#f3efe6",
-                        color: "#4a443d",
-                        borderRadius: 9,
-                        padding: "6px 8px",
-                        fontSize: 11,
-                        cursor: "pointer",
-                      }}
-                    >
+                    <button onClick={() => setPendingImport(null)} style={{ border: "1px solid #dfd8ca", backgroundColor: "#f3efe6", borderRadius: 9, padding: "6px 8px", fontSize: 11, cursor: "pointer" }}>
                       Annulla
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <button
+                onClick={copyVaultMarkdown}
+                style={{ border: "none", background: "transparent", color: "#7f5f24", fontSize: 12, fontWeight: 600, textAlign: "left", cursor: "pointer" }}
+              >
+                Copia tutto in Markdown
+              </button>
+            </div>
+
+            <div style={{ backgroundColor: "#fffdf9", border: "1px solid #e6e0d4", borderRadius: 14, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+              <input
+                value={newMemTitle}
+                onChange={(e) => setNewMemTitle(e.target.value)}
+                placeholder="Titolo (es. Tono di voce)"
+                style={{ border: "1px solid #e2dbd0", borderRadius: 10, padding: "8px 10px", fontSize: 13, backgroundColor: "#faf8f4" }}
+              />
+              <textarea
+                value={newMemDetail}
+                onChange={(e) => setNewMemDetail(e.target.value)}
+                placeholder="Dettaglio da ricordare..."
+                rows={2}
+                style={{ border: "1px solid #e2dbd0", borderRadius: 10, padding: "8px 10px", fontSize: 13, resize: "none", backgroundColor: "#faf8f4" }}
+              />
+              <button
+                onClick={() => {
+                  addMemory(newMemTitle, newMemDetail);
+                  setNewMemTitle("");
+                  setNewMemDetail("");
+                }}
+                style={{ backgroundColor: "#7f5f24", color: "#fffdf9", border: "none", borderRadius: 10, padding: "8px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+              >
+                Aggiungi memoria
+              </button>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {memories.map((m) => (
+                <div
+                  key={m.id}
+                  style={{
+                    backgroundColor: "#fffdf9",
+                    border: m.active ? "1px solid #b0893e" : "1px solid #e6e0d4",
+                    borderRadius: 14,
+                    padding: 12,
+                    opacity: m.active ? 1 : 0.65,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <strong style={{ fontSize: 13 }}>{m.title}</strong>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button
+                        onClick={() => toggleMemory(m.id)}
+                        style={{
+                          fontSize: 11,
+                          padding: "3px 8px",
+                          borderRadius: 999,
+                          border: "1px solid #dfd8ca",
+                          backgroundColor: m.active ? "#7f5f24" : "#f3efe6",
+                          color: m.active ? "#fffdf9" : "#4a443d",
+                          cursor: "pointer",
+                        }}
+                      >
+                        {m.active ? "Attiva" : "Spenta"}
+                      </button>
+                      <button
+                        onClick={() => removeMemory(m.id)}
+                        style={{ fontSize: 11, padding: "3px 8px", border: "none", background: "transparent", color: "#7a7267", cursor: "pointer" }}
+                      >
+                        Elimina
+                      </button>
+                    </div>
+                  </div>
+                  <p style={{ fontSize: 12, color: "#665f56", margin: "6px 0 0", lineHeight: 1.45 }}>
+                    {m.detail}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
