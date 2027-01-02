@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
+interface IncomingMessage {
+  role: "user" | "assistant";
+  content: string;
+  image?: string; // data URL base64 (es. data:image/jpeg;base64,...)
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -10,12 +16,23 @@ export async function POST(req: NextRequest) {
         ? systemPrompt.trim()
         : typeof system === "string" && system.trim()
         ? system.trim()
-        : "Sei Verno, un assistente in italiano.";
+        : "Sei Verno, un assistente AI completo in italiano.";
+
+    const today = new Date().toLocaleDateString("it-IT", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
 
     const effectiveSystem = `${baseSystem}
-Regole:
-- Non hai accesso a internet né a dati in tempo reale (calendari, partite di oggi, quote, palinsesti o notizie aggiornate). Se l'utente chiede cosa c'è oggi o in diretta, dillo chiaramente in 1-2 righe senza inventare programmi o elenchi generici.
-- Adatta la struttura alla domanda: non usare sezioni "Trade-off" o "Strategie" se la richiesta è fattuale o breve.`;
+Data odierna: ${today}.
+Capacità e regole:
+- Notizie, partite di oggi, orari, meteo o dati aggiornati: usa i risultati web in tempo reale e rispondi in modo diretto.
+- Foto e immagini: descrivi con precisione ciò che vedi, identifica oggetti/testi/documenti/problemi nelle foto e rispondi alla domanda dell'utente.
+- Matematica, fisica, logica e guide pratiche ("come si fa..."): mostra i passaggi chiari e ordinati fino alla soluzione finale.
+- Fatti storici, scrittura, idee e programmazione: rispondi in modo completo, accurato e ben leggibile.
+- Non usare intestazioni Markdown con # né grassetti **; usa frasi chiare ed elenchi semplici con trattino (-) o numeri.`;
 
     const apiKey = process.env.OPENROUTER_API_KEY;
     if (!apiKey) {
@@ -26,21 +43,47 @@ Regole:
     }
 
     const safeMessages = Array.isArray(messages)
-      ? messages
+      ? (messages as IncomingMessage[])
           .filter(
-            (m): m is { role: "user" | "assistant"; content: string } =>
+            (m) =>
               m &&
               (m.role === "user" || m.role === "assistant") &&
-              typeof m.content === "string" &&
-              m.content.trim().length > 0
+              ((typeof m.content === "string" && m.content.trim().length > 0) ||
+                (typeof m.image === "string" && m.image.startsWith("data:image/")))
           )
           .slice(-20)
+          .map((m) => {
+            if (m.role === "user" && typeof m.image === "string" && m.image.startsWith("data:image/")) {
+              return {
+                role: "user" as const,
+                content: [
+                  {
+                    type: "text" as const,
+                    text: m.content?.trim() || "Analizza questa immagine e dimmi cosa vedi in modo chiaro.",
+                  },
+                  {
+                    type: "image_url" as const,
+                    image_url: { url: m.image },
+                  },
+                ],
+              };
+            }
+            return {
+              role: m.role,
+              content: m.content,
+            };
+          })
       : [];
 
     const formattedMessages = [
       { role: "system", content: effectiveSystem },
       ...safeMessages,
     ];
+
+    const selectedModel =
+      typeof model === "string" && model.trim()
+        ? model.trim()
+        : "openai/gpt-4o-mini:online";
 
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -51,7 +94,7 @@ Regole:
         "X-Title": "Verno",
       },
       body: JSON.stringify({
-        model: typeof model === "string" && model.trim() ? model.trim() : "openai/gpt-4o-mini",
+        model: selectedModel,
         messages: formattedMessages,
         temperature: 0.3,
         stream: true,
