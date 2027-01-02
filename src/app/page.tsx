@@ -137,47 +137,81 @@ export default function Home() {
       time: formatTime(),
     };
 
+    const assistantId = `a-${Date.now()}`;
     const nextMessages = [...messages, userMsg];
-    setMessages(nextMessages);
+    setMessages([
+      ...nextMessages,
+      { id: assistantId, role: "assistant", content: "", time: formatTime() },
+    ]);
     setInput("");
     setSending(true);
+
+    const modeHint =
+      mode === "Chiaro"
+        ? "Rispondi in modo chiaro, diretto ed essenziale."
+        : mode === "Creativo"
+        ? "Rispondi con idee originali, concrete e fuori dagli schemi."
+        : "Rispondi in modo strategico, evidenziando priorità, trade-off e passi pratici.";
+
+    const memoryBlock =
+      memories.length > 0
+        ? `\nContesto dal Vault dell'utente:\n${memories.map((m) => `- ${m.text}`).join("\n")}`
+        : "";
 
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mode,
+          systemPrompt: `Sei Verno. ${modeHint}${memoryBlock}`,
           messages: nextMessages.map((m) => ({ role: m.role, content: m.content })),
-          memories: memories.map((m) => m.text),
         }),
       });
 
-      const data = (await res.json()) as { reply?: string; error?: string };
-      const replyText =
-        data.reply?.trim() ||
-        data.error?.trim() ||
-        "Risposta non disponibile al momento.";
+      if (!res.ok) {
+        const rawText = await res.text().catch(() => "");
+        let detail = rawText;
+        try {
+          const parsed = JSON.parse(rawText) as { error?: string };
+          if (parsed?.error) detail = parsed.error;
+        } catch {
+          // non era JSON
+        }
+        throw new Error(`HTTP ${res.status}: ${detail || "Errore dal server"}`);
+      }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: "assistant",
-          content: replyText,
-          time: formatTime(),
-        },
-      ]);
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `e-${Date.now()}`,
-          role: "assistant",
-          content: "Errore di connessione durante l'invio del messaggio.",
-          time: formatTime(),
-        },
-      ]);
+      if (!res.body) {
+        const plain = await res.text();
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, content: plain } : m))
+        );
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let fullText = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        fullText += decoder.decode(value, { stream: true });
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, content: fullText } : m))
+        );
+      }
+
+      if (!fullText.trim()) {
+        throw new Error("Risposta vuota ricevuta da /api/chat.");
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? `Errore: ${err.message}`
+          : "Errore di connessione durante l'invio del messaggio.";
+      setMessages((prev) =>
+        prev.map((m) => (m.id === assistantId ? { ...m, content: msg } : m))
+      );
     } finally {
       setSending(false);
     }
